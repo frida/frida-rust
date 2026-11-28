@@ -67916,11 +67916,11 @@ G_END_DECLS
 
 #undef __JSON_GLIB_INSIDE__
 
-#define FRIDA_VERSION "17.28.0"
+#define FRIDA_VERSION "17.28.1"
 
 #define FRIDA_MAJOR_VERSION 17
 #define FRIDA_MINOR_VERSION 28
-#define FRIDA_MICRO_VERSION 0
+#define FRIDA_MICRO_VERSION 1
 #define FRIDA_NANO_VERSION 0
 
 #define FRIDA_CHECK_VERSION(maj, min, mic) \
@@ -69936,6 +69936,7 @@ void frida_library_options_set_source_maps (FridaLibraryOptions * self, FridaSou
 /* Toplevel functions */
 GVariant * frida_icon_from_png (guint8 * png, gint png_length, guint16 width, guint16 height);
 GVariant * frida_icon_from_rgba (guint8 * pixels, gint pixels_length, guint16 width, guint16 height);
+void frida_obtain_shared_agent_container (const gchar * agent_filename, GCancellable * cancellable, GAsyncReadyCallback callback, gpointer user_data);
 GError * frida_error_from_efni (GError * e);
 
 /* Errors */

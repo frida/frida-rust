@@ -8,4 +8,4 @@ publish = false
 
 [dependencies]
 frida-gum = { path = "../../../frida-gum", features = ["invocation-listener"] }
-lazy_static = "1.4"
+lazy_static = "1.5"

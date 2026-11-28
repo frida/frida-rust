@@ -8,6 +8,6 @@ publish = false
 
 [dependencies]
 frida-gum = { path = "../../../frida-gum" }
-libc = { version = "0.2.153", default-features = false }
-libc-print = { version = "0.1.22", default-features = false }
-static-alloc = { version = "0.2.5", default-features = false }
+libc = { version = "0.2.191", default-features = false }
+libc-print = { version = "0.1.23", default-features = false }
+static-alloc = { version = "0.2.6", default-features = false }
