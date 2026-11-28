@@ -277,7 +277,7 @@ fn a_second_device_manager_after_attaching_to_this_process() {
         drop(session);
         drop(device);
         drop(manager);
-        frida::gir::deinit().ok();
+        frida::deinit().ok();
         eprintln!("round {round} released");
     }
 }
