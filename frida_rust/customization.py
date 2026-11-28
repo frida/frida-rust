@@ -58,6 +58,10 @@ SKIPS = {
         "its fields",
     "Frida.error_from_efni":
         "takes an Efni.Error, from a namespace frida-core.gir does not include",
+    "Frida.obtain_shared_agent_container":
+        "async, and 17.28.1 gives it no `_sync` form to call: it takes an AsyncReadyCallback "
+        "and has no `_finish` either, so a wrapper has to start it itself. Async functions "
+        "are a later phase",
 }
 
 # ---------------------------------------------------------------------------

@@ -30,6 +30,7 @@ from .model import (
     Member,
     Parameter,
     ReturnValue,
+    UnsupportedConstruct,
     attr,
     bind_parameters,
     child,
@@ -202,9 +203,18 @@ class Function(Member, core.Procedure):
 
     return_value: Optional[ReturnValue] = None
     element: Optional[ET.Element] = None
+    has_async_callback: bool = False
 
     @property
     def blocking_c_identifier(self) -> str:
+        """The C function the Rust wrapper calls. A function that takes an
+        `AsyncReadyCallback` is the async form of one, and the wrapper would have to start
+        it with a callback of its own; async is a later phase, so this is refused rather
+        than called as if the callback were an argument it does not take."""
+        if self.has_async_callback:
+            raise UnsupportedConstruct(
+                f"an async function with no `{self.name}_sync` form to call"
+            )
         return self.c_identifier
 
 
@@ -293,6 +303,11 @@ def functions(model: "Model") -> "OrderedDict[str, Union[Function, Unreadable]]"
             out[name] = Unreadable("function", name, f"frida_bindgen_core: {exc}", element)
             continue
         f = Function(name, c_identifier, None, parameters, throws, return_value, element)
+        f.has_async_callback = any(
+            (declared := child(p, "type")) is not None
+            and attr(declared, "name") == GIR_ASYNC_CALLBACK
+            for p in parameter_elements(element)
+        )
         bind_parameters(element, f.parameters, name)
         if return_value is not None:
             return_value.element = child(element, "return-value")

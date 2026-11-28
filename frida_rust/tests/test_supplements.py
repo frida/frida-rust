@@ -113,6 +113,25 @@ FUNCTIONS = b"""
     </function>
 """
 
+ASYNC_FUNCTION = b"""
+    <function name="fetch_shared" c:identifier="frida_fetch_shared">
+      <return-value transfer-ownership="none">
+        <type name="none" c:type="void" />
+      </return-value>
+      <parameters>
+        <parameter name="filename" transfer-ownership="none">
+          <type name="utf8" c:type="const gchar*" />
+        </parameter>
+        <parameter name="_callback_" transfer-ownership="none" nullable="1" closure="2" scope="async">
+          <type name="Gio.AsyncReadyCallback" c:type="GAsyncReadyCallback" />
+        </parameter>
+        <parameter name="_callback__target" transfer-ownership="none" nullable="1">
+          <type name="gpointer" c:type="void*" />
+        </parameter>
+      </parameters>
+    </function>
+"""
+
 
 class CallbackMethodTest(unittest.TestCase):
     def setUp(self):
@@ -171,6 +190,15 @@ class FunctionTest(unittest.TestCase):
         from_json = self.functions["from_json"]
         self.assertEqual(from_json.supplement, "unreadable")
         self.assertIn("unable to resolve namespace Json", from_json.error)
+
+    def test_an_async_function_is_refused(self):
+        # An async function's callback is one of its C arguments, and the wrapper has no
+        # callback of its own to give: calling the function as if it had none leaves the
+        # SDK's prototype short of an argument.
+        fetch = compute_model(gir(THING, ASYNC_FUNCTION)).functions["fetch_shared"]
+        self.assertTrue(fetch.has_async_callback)
+        with self.assertRaisesRegex(m.UnsupportedConstruct, r"no `fetch_shared_sync` form"):
+            fetch.blocking_c_identifier
 
 
 class UncoveredTest(unittest.TestCase):
