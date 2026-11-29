@@ -252,19 +252,17 @@ fn a_predicate_closure_finds_a_device_and_its_panic_comes_back() {
 /// A second `DeviceManager` after a script was loaded into this process
 /// through the first one.
 ///
-/// **Frida 17.28.0 crashes here** (SIGSEGV, exit 139): the agent container
-/// thread of the first manager faults in `pthread_rwlock_rdlock` with an
-/// address that is no longer mapped, the first time the second manager's
-/// session machinery runs. 17.27.5 runs the same loop forty times without a
-/// fault, so this is a regression in the release, not in this crate: the
-/// minimal reproduction is a two-round loop, and it faults on the second round
-/// every time (measured 2026-11-27, macOS arm64).
+/// **Frida 17.28.0 crashed here** (SIGSEGV, exit 139): the agent container
+/// thread of the first manager faulted in `pthread_rwlock_rdlock` with an
+/// address that was no longer mapped, the first time the second manager's
+/// session machinery ran. 17.27.5 ran the same loop forty times without a
+/// fault, so it was a regression in the release and not in this crate: the
+/// minimal reproduction was a two-round loop, which faulted on the second
+/// round every time (measured 2026-11-27, macOS arm64).
 ///
-/// Ignored so CI stays green while the fix is in frida-core; run it with
-/// `cargo test -p frida --features=auto-download --test gir -- --ignored
-/// a_second_device_manager` to see the fault.
+/// 17.28.1 shares the agent container across sessions (frida/frida-core#1306),
+/// and the loop passes on that devkit, so this runs with the rest again.
 #[test]
-#[ignore = "frida 17.28.0 faults in the agent container on the second manager"]
 fn a_second_device_manager_after_attaching_to_this_process() {
     let _serial = serial();
     for round in 0..2 {
