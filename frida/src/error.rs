@@ -93,4 +93,18 @@ pub enum Error {
         /// Error message from JavaScript.
         message: String,
     },
+
+    /// The reply did not arrive in time. The call is still running in the
+    /// script, so keep waiting instead of sending it again.
+    #[error("RPC reply timed out")]
+    RpcTimeout,
+
+    /// The script was destroyed (unloaded, detached, or its process exited)
+    /// before the call finished.
+    #[error("The script was destroyed before the call completed")]
+    ScriptDestroyed,
+
+    /// The reply of this call was already taken.
+    #[error("The call's reply was already consumed")]
+    RpcReplyConsumed,
 }
