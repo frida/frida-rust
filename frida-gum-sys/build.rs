@@ -80,6 +80,7 @@ fn main() {
 
     let bindings = bindgen::Builder::default()
         .use_core()
+        .clang_arg("-fno-builtin")
         .formatter(bindgen::Formatter::Prettyplease);
 
     #[cfg(feature = "auto-download")]

@@ -8,6 +8,8 @@
 #![allow(non_camel_case_types)]
 #![allow(non_snake_case)]
 #![allow(improper_ctypes)]
+#![allow(unknown_lints)]
+#![allow(unnecessary_transmutes)]
 
 #[allow(clippy::all)]
 mod bindings {
