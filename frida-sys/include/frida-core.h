@@ -67916,11 +67916,11 @@ G_END_DECLS
 
 #undef __JSON_GLIB_INSIDE__
 
-#define FRIDA_VERSION "17.28.1"
+#define FRIDA_VERSION "17.29.0"
 
 #define FRIDA_MAJOR_VERSION 17
-#define FRIDA_MINOR_VERSION 28
-#define FRIDA_MICRO_VERSION 1
+#define FRIDA_MINOR_VERSION 29
+#define FRIDA_MICRO_VERSION 0
 #define FRIDA_NANO_VERSION 0
 
 #define FRIDA_CHECK_VERSION(maj, min, mic) \
@@ -68141,6 +68141,12 @@ typedef enum {
   FRIDA_PATTERN_BIT_KIND_BOOL,
   FRIDA_PATTERN_BIT_KIND_ENUM
 } FridaPatternBitKind;
+
+typedef enum {
+  FRIDA_PATTERN_VALUE_STATUS_COMPLETE,
+  FRIDA_PATTERN_VALUE_STATUS_TRUNCATED,
+  FRIDA_PATTERN_VALUE_STATUS_FAILED
+} FridaPatternValueStatus;
 
 typedef enum {
   FRIDA_PATTERN_VISUALIZER_PRESENTATION_DETACHED,
@@ -69748,15 +69754,20 @@ FridaPatternType * frida_pattern_module_lookup (FridaPatternModule * self, const
 void frida_pattern_module_decode (FridaPatternModule * self, const gchar * type_name, GBytes * data, guint64 address, FridaPatternDecodeOptions * options, GCancellable * cancellable, GAsyncReadyCallback callback, gpointer user_data);
 FridaPatternValue * frida_pattern_module_decode_finish (FridaPatternModule * self, GAsyncResult * result, GError ** error);
 FridaPatternValue * frida_pattern_module_decode_sync (FridaPatternModule * self, const gchar * type_name, GBytes * data, guint64 address, FridaPatternDecodeOptions * options, GCancellable * cancellable, GError ** error);
-void frida_pattern_module_call_function (FridaPatternModule * self, const gchar * type_name, GBytes * data, guint64 address, guint pattern, const gchar * function, FridaPatternDecodeOptions * options, GCancellable * cancellable, GAsyncReadyCallback callback, gpointer user_data);
+void frida_pattern_module_measure (FridaPatternModule * self, const gchar * type_name, GBytes * data, guint64 address, FridaPatternDecodeOptions * options, GCancellable * cancellable, GAsyncReadyCallback callback, gpointer user_data);
+FridaPatternValue * frida_pattern_module_measure_finish (FridaPatternModule * self, GAsyncResult * result, GError ** error);
+FridaPatternValue * frida_pattern_module_measure_sync (FridaPatternModule * self, const gchar * type_name, GBytes * data, guint64 address, FridaPatternDecodeOptions * options, GCancellable * cancellable, GError ** error);
+void frida_pattern_module_call_function (FridaPatternModule * self, guint pattern, const gchar * function, const gchar * type_name, GBytes * data, guint64 address, FridaPatternDecodeOptions * options, GCancellable * cancellable, GAsyncReadyCallback callback, gpointer user_data);
 gchar * frida_pattern_module_call_function_finish (FridaPatternModule * self, GAsyncResult * result, GError ** error);
-gchar * frida_pattern_module_call_function_sync (FridaPatternModule * self, const gchar * type_name, GBytes * data, guint64 address, guint pattern, const gchar * function, FridaPatternDecodeOptions * options, GCancellable * cancellable, GError ** error);
+gchar * frida_pattern_module_call_function_sync (FridaPatternModule * self, guint pattern, const gchar * function, const gchar * type_name, GBytes * data, guint64 address, FridaPatternDecodeOptions * options, GCancellable * cancellable, GError ** error);
 
 /* PatternDecodeOptions */
 FridaPatternDecodeOptions * frida_pattern_decode_options_new (void);
 
+guint64 frida_pattern_decode_options_get_offset (FridaPatternDecodeOptions * self);
 GHashTable * frida_pattern_decode_options_get_inputs (FridaPatternDecodeOptions * self);
 
+void frida_pattern_decode_options_set_offset (FridaPatternDecodeOptions * self, guint64 value);
 void frida_pattern_decode_options_set_inputs (FridaPatternDecodeOptions * self, GHashTable * value);
 
 /* PatternTypeList */
@@ -69869,7 +69880,8 @@ guint frida_pattern_value_get_bits (FridaPatternValue * self);
 gint64 frida_pattern_value_get_count (FridaPatternValue * self);
 FridaPatternValueList * frida_pattern_value_get_fields (FridaPatternValue * self);
 FridaPatternValueList * frida_pattern_value_get_elements (FridaPatternValue * self);
-gboolean frida_pattern_value_get_truncated (FridaPatternValue * self);
+FridaPatternValueStatus frida_pattern_value_get_status (FridaPatternValue * self);
+const gchar * frida_pattern_value_get_error (FridaPatternValue * self);
 guint64 frida_pattern_value_get_section (FridaPatternValue * self);
 FridaPatternVisualizer * frida_pattern_value_get_visualizer (FridaPatternValue * self);
 
@@ -69970,6 +69982,7 @@ GType frida_pattern_type_kind_get_type (void) G_GNUC_CONST;
 GType frida_pattern_type_ref_kind_get_type (void) G_GNUC_CONST;
 GType frida_pattern_byte_order_get_type (void) G_GNUC_CONST;
 GType frida_pattern_bit_kind_get_type (void) G_GNUC_CONST;
+GType frida_pattern_value_status_get_type (void) G_GNUC_CONST;
 GType frida_pattern_visualizer_presentation_get_type (void) G_GNUC_CONST;
 GType frida_pattern_visualizer_argument_kind_get_type (void) G_GNUC_CONST;
 GType frida_output_format_get_type (void) G_GNUC_CONST;
@@ -70133,6 +70146,8 @@ GType frida_library_options_get_type (void) G_GNUC_CONST;
 #define FRIDA_TYPE_PATTERN_BYTE_ORDER (frida_pattern_byte_order_get_type ())
 
 #define FRIDA_TYPE_PATTERN_BIT_KIND (frida_pattern_bit_kind_get_type ())
+
+#define FRIDA_TYPE_PATTERN_VALUE_STATUS (frida_pattern_value_status_get_type ())
 
 #define FRIDA_TYPE_PATTERN_VISUALIZER_PRESENTATION (frida_pattern_visualizer_presentation_get_type ())
 
