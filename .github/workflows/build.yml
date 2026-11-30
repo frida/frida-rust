@@ -158,6 +158,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCS_RS: 1
+      RUSTDOCFLAGS: ${{ matrix.target == 'i686-unknown-linux-gnu' && '-C link-arg=-fuse-ld=bfd' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rs/toolchain@v1
