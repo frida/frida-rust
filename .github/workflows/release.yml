@@ -15,7 +15,7 @@ jobs:
         uses: actions-rs/toolchain@v1
         with:
           profile: minimal
-          toolchain: 1.95.0
+          toolchain: stable
           override: true
 
       - name: Publish crates to Crates.io
