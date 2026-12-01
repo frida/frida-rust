@@ -1,0 +1,10 @@
+[package]
+name = "rpc_call_async"
+version = "0.1.0"
+edition = "2021"
+authors = ["Ricardo J Marques Montilla / Xoffio"]
+publish = false
+
+[dependencies]
+frida = { path = "../../../frida" }
+serde_json = "1.0.127"
