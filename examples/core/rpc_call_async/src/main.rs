@@ -58,19 +58,28 @@ fn main() {
         // Fire three calls of different lengths. Unlike `call`, `call_async`
         // returns right away with an `RpcCall` handle, so all three run in the
         // script at the same time instead of one after the other.
-        let call_3 = script.exports.call_async("sleep", Some(json!([3]))).unwrap();
+        let call_3 = script
+            .exports
+            .call_async("sleep", Some(json!([3])))
+            .unwrap();
         println!(
             "[*] sleep(3)   sent, call_async returned in {:.4} s",
             start.elapsed().as_secs_f64()
         );
 
-        let call_2 = script.exports.call_async("sleep", Some(json!([2]))).unwrap();
+        let call_2 = script
+            .exports
+            .call_async("sleep", Some(json!([2])))
+            .unwrap();
         println!(
             "[*] sleep(2)   sent, call_async returned in {:.4} s",
             start.elapsed().as_secs_f64()
         );
 
-        let call_half = script.exports.call_async("sleep", Some(json!([0.5]))).unwrap();
+        let call_half = script
+            .exports
+            .call_async("sleep", Some(json!([0.5])))
+            .unwrap();
         println!(
             "[*] sleep(0.5) sent, call_async returned in {:.4} s",
             start.elapsed().as_secs_f64()
@@ -94,7 +103,9 @@ fn main() {
         while resolved < calls.len() {
             for (name, handle) in calls.iter_mut() {
                 let Some(call) = handle else { continue };
-                let Some(result) = call.try_recv() else { continue };
+                let Some(result) = call.try_recv() else {
+                    continue;
+                };
 
                 let slept = result.unwrap().unwrap();
                 println!(
