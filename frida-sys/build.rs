@@ -42,7 +42,7 @@ fn main() {
         }
     }
 
-    let bindings = bindgen::Builder::default();
+    let bindings = bindgen::Builder::default().clang_arg("-fno-builtin");
 
     #[cfg(feature = "auto-download")]
     let bindings = bindings.clang_arg(format!("-I{include_dir}"));
