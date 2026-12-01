@@ -16,3 +16,8 @@ frida-build = { path = "../frida-build", optional = true, version = "0.17.2" }
 
 [badges]
 maintenance = { status = "experimental" }
+
+[lints.clippy]
+# Index and slice with get() and checked ranges, above all buffers whose length comes
+# from Frida or C. (clippy.toml lets tests index; the workspace sets the same for frida.)
+indexing_slicing = "deny"

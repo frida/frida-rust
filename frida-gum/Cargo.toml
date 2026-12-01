@@ -50,3 +50,8 @@ features = [
     "stalker-params",
     "std",
 ]
+
+[lints.clippy]
+# Index and slice with get() and checked ranges, above all buffers whose length comes
+# from Frida or C. (clippy.toml lets tests index; the workspace sets the same for frida.)
+indexing_slicing = "deny"

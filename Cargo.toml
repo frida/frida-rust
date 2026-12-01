@@ -38,6 +38,9 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 unreachable = "deny"
+# Index and slice with get() and checked ranges; above all buffers whose length comes
+# from Frida or C. (clippy.toml lets tests index.)
+indexing_slicing = "deny"
 # A library documents its public errors, panics and unsafe.
 missing_errors_doc = "deny"
 missing_panics_doc = "deny"

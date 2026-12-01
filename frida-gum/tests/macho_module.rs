@@ -4,6 +4,9 @@
 //! The image has the same layout on disk as in memory (each segment's file offset is its VM
 //! address, and `__TEXT` starts at zero), so the one buffer serves as a file and as a mapped image.
 
+// The image builders index buffers they sized themselves; a panic fails the test.
+#![allow(clippy::indexing_slicing)]
+
 use frida_gum::{
     DependencyType, Gum, ImportType, MachoLinkeditData, MachoModule, MachoPointerTable,
     MachoRebaseDetails, MachoThreadedItem, MachoTlvDescriptorDetails, MachoTlvParameters,

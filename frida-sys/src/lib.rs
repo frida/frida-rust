@@ -9,7 +9,9 @@
 #![allow(non_snake_case)]
 #![allow(improper_ctypes)]
 
-#[allow(clippy::all)]
+// clippy::all leaves out restriction lints such as indexing_slicing, which bindgen's
+// bitfield helpers trip.
+#[allow(clippy::all, clippy::indexing_slicing)]
 mod bindings {
     include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 }

@@ -183,6 +183,14 @@ impl CpuContext {
 
     #[cfg(target_arch = "aarch64")]
     /// Get the value of the specified general purpose register.
+    ///
+    /// # Panics
+    ///
+    /// If `index` is not below 29 (x0 to x28).
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "the assert bounds index to x's 29 registers"
+    )]
     pub fn reg(&self, index: usize) -> u64 {
         assert!(index < 29);
         unsafe { (*self.as_ptr()).x[index] }
@@ -190,6 +198,14 @@ impl CpuContext {
 
     #[cfg(target_arch = "aarch64")]
     /// Set the value of the specified general purpose register.
+    ///
+    /// # Panics
+    ///
+    /// If `index` is not below 29 (x0 to x28).
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "the assert bounds index to x's 29 registers"
+    )]
     pub fn set_reg(&mut self, index: usize, value: u64) -> Result<(), CpuContextError> {
         match self.cpu_context {
             CpuContextType::ReadOnly(_) => Err(CpuContextError::ReadOnly),

@@ -1,6 +1,9 @@
 //! Tests for [`PeModule`] against a PE32+ image assembled here byte by byte, so every platform
 //! parses the same known input, and on Windows against images the system provides.
 
+// The image builders index buffers they sized themselves; a panic fails the test.
+#![allow(clippy::indexing_slicing)]
+
 use frida_gum::{
     DependencyType, Gum, PageProtection, PeDataDirectory, PeDirectoryIndex, PeExportDetails,
     PeExportTarget, PeImportDetails, PeImportLoadMode, PeImportSymbol, PeMachine, PeModule,
