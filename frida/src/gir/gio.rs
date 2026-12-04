@@ -28,6 +28,30 @@ object_type! {
     /// A `GCancellable`: hand one to a blocking call, then [`cancel`](Cancellable::cancel)
     /// it, from any thread, to make the call give up with an
     /// [`ErrorKind::Cancelled`](crate::gir::ErrorKind::Cancelled) error.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use std::time::Duration;
+    /// use frida::{Cancellable, DeviceManager, DeviceType};
+    ///
+    /// let manager = DeviceManager::new()?;
+    /// let cancellable = Cancellable::new()?;
+    /// let canceller = cancellable.clone();
+    /// std::thread::spawn(move || {
+    ///     std::thread::sleep(Duration::from_secs(3));
+    ///     canceller.cancel();
+    /// });
+    /// // Waits for a USB device for ever (`None`), until cancelled.
+    /// match manager.get_device_by_type(DeviceType::Usb, None, Some(&cancellable)) {
+    ///     Ok(device) => println!("{}", device.name()),
+    ///     Err(e) if e.is_cancelled() => println!("gave up"),
+    ///     Err(e) => return Err(e),
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     pub struct Cancellable: frida_sys::GCancellable = frida_sys::g_cancellable_get_type;
     parent: crate::gir::Object;
     ancestors: [crate::gir::Object];

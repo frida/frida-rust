@@ -36,8 +36,28 @@ const G_IO_ERROR_CANCELLED: i32 = 19;
 ///
 /// Match on [`kind`](Self::kind); [`message`](Self::message) is frida-core's text, meant
 /// for people. The type is opaque so that more can be added to it without breaking
-/// callers. It converts into the crate's older [`crate::Error`], so `?` works in code
-/// that uses both.
+/// callers. It implements [`std::error::Error`], with the error underneath it as its
+/// [`source`](std::error::Error::source), so `?` turns it into a `Box<dyn Error>` or an
+/// `anyhow::Error`.
+///
+/// # Example
+///
+/// ```no_run
+/// use frida::{DeviceManager, ErrorKind};
+///
+/// fn attach_to(pid: u32) -> Result<(), frida::Error> {
+///     let manager = DeviceManager::new()?;
+///     let device = manager.get_local_device()?;
+///     match device.attach(pid, None, None) {
+///         Ok(session) => println!("attached to {}", session.pid()),
+///         Err(e) if e.kind() == ErrorKind::ProcessNotFound => println!("no process {pid}"),
+///         Err(e) if e.kind() == ErrorKind::PermissionDenied => println!("run as root: {e}"),
+///         Err(e) => return Err(e),
+///     }
+///     Ok(())
+/// }
+/// # let _ = attach_to;
+/// ```
 pub struct Error {
     inner: Box<Inner>,
 }

@@ -22,6 +22,31 @@ impl Script {
     /// `handler` runs on frida-core's thread, as every signal handler does. Dropping the
     /// returned [`SignalHandler`] disconnects it; the [`signal`](crate::gir::signal) module
     /// has the details.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use frida::{DeviceManager, LogLevel, Message};
+    ///
+    /// let manager = DeviceManager::new()?;
+    /// let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+    /// let script = session.create_script(
+    ///     "console.warn('careful'); send({ n: 1 }, new Uint8Array([1, 2])); oops();",
+    ///     None,
+    ///     None,
+    /// )?;
+    /// let _messages = script.on_message(|message, data| match message {
+    ///     Message::Send(send) => println!("sent {} with {:?}", send.payload, data),
+    ///     Message::Log(log) if log.level == LogLevel::Warning => eprintln!("warning: {}", log.payload),
+    ///     Message::Log(log) => println!("{}", log.payload),
+    ///     Message::Error(error) => eprintln!("{} at line {:?}", error.description, error.line_number),
+    ///     other => println!("{other:?}"),
+    /// });
+    /// script.load(None)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn on_message<F>(&self, mut handler: F) -> SignalHandler
     where
         F: FnMut(Message, Option<&[u8]>) + Send + 'static,
@@ -82,6 +107,41 @@ impl Script {
     /// [`ErrorKind::Rpc`](crate::gir::ErrorKind::Rpc), with the script's message and
     /// [stack](Error::stack), if the export throws or rejects, or does not exist. The
     /// others are those of [`list_exports`](Self::list_exports).
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use frida::{DeviceManager, ErrorKind};
+    /// use serde_json::json;
+    ///
+    /// let manager = DeviceManager::new()?;
+    /// let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+    /// let script = session.create_script(
+    ///     "rpc.exports = {
+    ///         add(a, b) { return a + b; },
+    ///         async readModule(name) { return Process.getModuleByName(name).path; },
+    ///         fail() { throw new Error('nope'); },
+    ///     };",
+    ///     None,
+    ///     None,
+    /// )?;
+    /// script.load(None)?;
+    ///
+    /// // Exports are listed under the names the script gave them.
+    /// println!("{:?}", script.list_exports(None)?);
+    /// assert_eq!(script.call_export("add", &[json!(1), json!(2)], None)?, json!(3));
+    /// // A promise is waited for.
+    /// let path = script.call_export("readModule", &[json!("libc.so.6")], None)?;
+    /// println!("{path}");
+    /// // A throw comes back as an error of kind Rpc, with the script's stack.
+    /// if let Err(error) = script.call_export("fail", &[], None) {
+    ///     assert_eq!(error.kind(), ErrorKind::Rpc);
+    ///     println!("{}\n{}", error.message(), error.stack().unwrap_or_default());
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn call_export(
         &self,
         name: &str,
