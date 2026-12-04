@@ -12,7 +12,7 @@
 //! frida-core's to report: a cancelled call, an RPC export that threw, a value the bindings
 //! could not pass to C, and a value frida-core handed back that its API rules out.
 //!
-//! ```
+//! ```no_run
 //! use frida::{Error, ErrorKind};
 //!
 //! fn describe(error: &Error) -> &'static str {
