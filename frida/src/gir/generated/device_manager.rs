@@ -409,6 +409,23 @@ impl DeviceManager {
     /// - frida-core's error, if the call fails.
     /// - [`ErrorKind::Cancelled`](crate::gir::ErrorKind::Cancelled), if `cancellable` is cancelled.
     /// - [`ErrorKind::InvalidArgument`](crate::gir::ErrorKind::InvalidArgument), if `timeout` cannot be passed to C: a string holding a NUL byte, a path that is not UTF-8, or a value too large for its C type.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use std::time::Duration;
+    /// use frida::{DeviceManager, DeviceType};
+    ///
+    /// // Wait up to five seconds for a USB device; `get_device_by_type` fails instead.
+    /// let manager = DeviceManager::new()?;
+    /// match manager.find_device_by_type(DeviceType::Usb, Some(Duration::from_secs(5)), None)? {
+    ///     Some(device) => println!("found {} ({})", device.name(), device.id()),
+    ///     None => println!("no USB device"),
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn find_device_by_type(
         &self,
         type_: crate::gir::DeviceType,
@@ -589,6 +606,24 @@ impl DeviceManager {
     /// - [`ErrorKind::Cancelled`](crate::gir::ErrorKind::Cancelled), if `cancellable` is cancelled.
     /// - [`ErrorKind::InvalidArgument`](crate::gir::ErrorKind::InvalidArgument), if `address`, `options` cannot be passed to C: a string holding a NUL byte, a path that is not UTF-8, or a value too large for its C type.
     /// - [`ErrorKind::Unexpected`](crate::gir::ErrorKind::Unexpected), if frida-core returns NULL, which its declaration rules out.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use frida::{DeviceManager, RemoteDeviceOptions};
+    ///
+    /// // Reach a frida-server started with `frida-server --listen 0.0.0.0 --token s3cret`.
+    /// let manager = DeviceManager::new()?;
+    /// let options = RemoteDeviceOptions::new().token("s3cret");
+    /// let device = manager.add_remote_device("192.168.1.20:27042", Some(&options), None)?;
+    /// for process in device.enumerate_processes(None, None)? {
+    ///     println!("{} {}", process.pid(), process.name());
+    /// }
+    /// manager.remove_remote_device("192.168.1.20:27042", None)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn add_remote_device(
         &self,
         address: &str,

@@ -1241,12 +1241,13 @@ class Generator:
         return doc
 
     def example(self, path: str) -> List[str]:
-        """The class's example from the table, compiled but not run (it needs a device)."""
+        """The class's or method's example from the table, compiled but not run (it
+        needs a device)."""
         code = custom.EXAMPLES.get(path)
         if code is None:
             return []
         self.used_keys.add(path)
-        body = [f"# {line}" if False else line for line in code.rstrip("\n").split("\n")]
+        body = code.rstrip("\n").split("\n")
         return (
             ["", "# Example", "", "```no_run", "# fn main() -> Result<(), frida::Error> {"]
             + body
@@ -1994,6 +1995,7 @@ class Generator:
             doc_lines += ["", "Runs on frida-core's thread, and waits for it there."]
         if fallible:
             doc_lines += ["", "# Errors", ""] + self.errors_doc(c, kind, plans, ret)
+        doc_lines += self.example(gir_path)
         doc = doc_comment(doc_lines)
         must_use = "" if fallible or rust_ret == "()" or owned else "#[must_use]\n"
         allow = custom.ALLOWS.get(gir_path)

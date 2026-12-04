@@ -351,8 +351,8 @@ THREAD_SAFE_METHODS = {
 }
 
 # ---------------------------------------------------------------------------
-# Examples, appended to a class's docs. They need a device, so they are
-# compiled but not run.
+# Examples, appended to a class's docs (keyed by the class) or a method's (keyed by
+# the method, after its errors). They need a device, so they are compiled but not run.
 EXAMPLES = {
     "Frida.DeviceManager": """\
 use frida::DeviceManager;
@@ -416,6 +416,146 @@ let options = SpawnOptions::new()
     .cwd("/tmp")
     .stdio(Stdio::Pipe);
 assert_eq!(options.cwd.as_deref(), Some("/tmp"));
+""",
+    "Frida.ScriptOptions": """\
+use frida::{DeviceManager, ScriptOptions, ScriptRuntime};
+
+let manager = DeviceManager::new()?;
+let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+// Name the script (stack traces show it) and pick the V8 runtime over QuickJS.
+let options = ScriptOptions::new().name("tracer").runtime(ScriptRuntime::V8);
+let script = session.create_script("console.log(Script.runtime);", Some(&options), None)?;
+script.load(None)?;
+""",
+    "Frida.Bus": """\
+use frida::DeviceManager;
+use serde_json::json;
+
+let manager = DeviceManager::new()?;
+let device = manager.get_device_by_id("remote-device-id", None, None)?;
+let bus = device.bus()?;
+let _messages = bus.connect_message(|json, _data| println!("bus: {json}"));
+bus.attach(None)?;
+bus.post(&json!({ "type": "ping" }).to_string(), None)?;
+""",
+    "Frida.Injector": """\
+use std::path::Path;
+use frida::Injector;
+
+// Dropping `injector` closes it, and its helper process with it.
+let injector = Injector::new()?;
+let _uninjected = injector.connect_uninjected(|id| println!("injection {id} unloaded"));
+let id = injector.inject_library_file(1234, Path::new("/tmp/agent.so"), "agent_main", "", None)?;
+println!("injected as {id}");
+""",
+    "Frida.PortalService": """\
+use frida::{EndpointParameters, PortalService, StaticAuthenticationService};
+
+// Nodes (processes running frida-gadget or a joined session) connect on 27052;
+// controllers, which need the token, on 27042.
+let auth = StaticAuthenticationService::new("s3cret")?;
+let cluster = EndpointParameters::new(27052);
+let control = EndpointParameters::new(27042).auth_service(auth.as_ref());
+let portal = PortalService::new(&cluster, Some(&control))?;
+let _joined = portal.connect_node_joined(|id, app| println!("node {id}: {}", app.name()));
+portal.start(None)?;
+// The portal's own device reaches every node that joined it.
+for process in portal.device()?.enumerate_processes(None, None)? {
+    println!("{} {}", process.pid(), process.name());
+}
+// Dropping `portal` stops it.
+""",
+    "Frida.EndpointParameters": """\
+use frida::{ControlService, ControlServiceOptions, EndpointParameters};
+
+// Serve this machine to remote frida clients, as frida-server does.
+let params = EndpointParameters::new(27042).address("0.0.0.0");
+let options = ControlServiceOptions::new().enable_preload(true);
+let service = ControlService::new(&params, Some(&options))?;
+service.start(None)?;
+""",
+    "Frida.Compiler": """\
+use frida::{BuildOptions, Compiler, DeviceManager, TypeCheckMode};
+
+// Bundle a TypeScript agent, as `frida-compile` does, then load the bundle.
+let manager = DeviceManager::new()?;
+let compiler = Compiler::new(Some(&*manager))?;
+let _diagnostics = compiler.connect_diagnostics(|diagnostics| println!("{diagnostics:?}"));
+let options = BuildOptions::new().project_root("/path/to/agent").type_check(TypeCheckMode::None);
+let bundle = compiler.build("index.ts", Some(&options), None)?;
+
+let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+session.create_script(&bundle, None, None)?.load(None)?;
+""",
+    "Frida.DeviceManager.find_device_by_type": """\
+use std::time::Duration;
+use frida::{DeviceManager, DeviceType};
+
+// Wait up to five seconds for a USB device; `get_device_by_type` fails instead.
+let manager = DeviceManager::new()?;
+match manager.find_device_by_type(DeviceType::Usb, Some(Duration::from_secs(5)), None)? {
+    Some(device) => println!("found {} ({})", device.name(), device.id()),
+    None => println!("no USB device"),
+}
+""",
+    "Frida.DeviceManager.add_remote_device": """\
+use frida::{DeviceManager, RemoteDeviceOptions};
+
+// Reach a frida-server started with `frida-server --listen 0.0.0.0 --token s3cret`.
+let manager = DeviceManager::new()?;
+let options = RemoteDeviceOptions::new().token("s3cret");
+let device = manager.add_remote_device("192.168.1.20:27042", Some(&options), None)?;
+for process in device.enumerate_processes(None, None)? {
+    println!("{} {}", process.pid(), process.name());
+}
+manager.remove_remote_device("192.168.1.20:27042", None)?;
+""",
+    "Frida.Device.enable_spawn_gating": """\
+use std::sync::mpsc;
+use frida::DeviceManager;
+
+let manager = DeviceManager::new()?;
+let device = manager.get_device_by_type(frida::DeviceType::Usb, None, None)?;
+
+// A handler runs on frida-core's thread: hand the pid to this one, and make the
+// blocking calls here.
+let (sender, spawned) = mpsc::channel();
+let _added = device.connect_spawn_added(move |spawn| {
+    let _ = sender.send((spawn.pid(), spawn.identifier()));
+});
+device.enable_spawn_gating(None, None)?;
+for (pid, identifier) in spawned {
+    println!("{pid} is starting: {identifier:?}");
+    let session = device.attach(pid, None, None)?;
+    let script = session.create_script("console.log('early');", None, None)?;
+    script.load(None)?;
+    device.resume(pid, None)?;
+    // Leave the script loaded, and the session attached, after this iteration.
+    let _ = (script.keep(), session.keep());
+}
+""",
+    "Frida.Device.input": """\
+use frida::{DeviceManager, SpawnOptions, Stdio};
+
+let manager = DeviceManager::new()?;
+let device = manager.get_local_device()?;
+let _output = device.connect_output(|pid, fd, data| {
+    println!("{pid} fd {fd}: {}", String::from_utf8_lossy(data));
+});
+let options = SpawnOptions::new().argv(["/bin/cat"]).stdio(Stdio::Pipe);
+let pid = device.spawn("/bin/cat", Some(&options), None)?;
+device.resume(pid, None)?;
+device.input(pid, b"hello\n", None)?;
+""",
+    "Frida.Session.compile_script": """\
+use frida::DeviceManager;
+
+let manager = DeviceManager::new()?;
+let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+// Compile once, then create the script from the bytecode as often as needed.
+let bytecode = session.compile_script("send(Process.id);", None, None)?;
+let script = session.create_script_from_bytes(&bytecode, None, None)?;
+script.load(None)?;
 """,
 }
 

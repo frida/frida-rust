@@ -12,6 +12,29 @@ crate::gir::runtime::object_type! {
 /// releases nothing.
 ///
 /// A handle: cloning it takes another reference to the same object. It is `Send` and `Sync`.
+///
+/// # Example
+///
+/// ```no_run
+/// # fn main() -> Result<(), frida::Error> {
+/// use frida::{EndpointParameters, PortalService, StaticAuthenticationService};
+///
+/// // Nodes (processes running frida-gadget or a joined session) connect on 27052;
+/// // controllers, which need the token, on 27042.
+/// let auth = StaticAuthenticationService::new("s3cret")?;
+/// let cluster = EndpointParameters::new(27052);
+/// let control = EndpointParameters::new(27042).auth_service(auth.as_ref());
+/// let portal = PortalService::new(&cluster, Some(&control))?;
+/// let _joined = portal.connect_node_joined(|id, app| println!("node {id}: {}", app.name()));
+/// portal.start(None)?;
+/// // The portal's own device reaches every node that joined it.
+/// for process in portal.device()?.enumerate_processes(None, None)? {
+///     println!("{} {}", process.pid(), process.name());
+/// }
+/// // Dropping `portal` stops it.
+/// # Ok(())
+/// # }
+/// ```
 pub struct PortalService: frida_sys::FridaPortalService = frida_sys::frida_portal_service_get_type;
 parent: crate::gir::Object;
 ancestors: [crate::gir::Object];

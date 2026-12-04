@@ -14,6 +14,22 @@ crate::gir::runtime::object_type! {
 /// releases nothing.
 ///
 /// A handle: cloning it takes another reference to the same object. It is `Send` and `Sync`.
+///
+/// # Example
+///
+/// ```no_run
+/// # fn main() -> Result<(), frida::Error> {
+/// use std::path::Path;
+/// use frida::Injector;
+///
+/// // Dropping `injector` closes it, and its helper process with it.
+/// let injector = Injector::new()?;
+/// let _uninjected = injector.connect_uninjected(|id| println!("injection {id} unloaded"));
+/// let id = injector.inject_library_file(1234, Path::new("/tmp/agent.so"), "agent_main", "", None)?;
+/// println!("injected as {id}");
+/// # Ok(())
+/// # }
+/// ```
 pub struct Injector: frida_sys::FridaInjector = frida_sys::frida_injector_get_type;
 parent: crate::gir::Object;
 ancestors: [crate::gir::Object];

@@ -7,6 +7,25 @@ crate::gir::runtime::object_type! {
 /// that can be loaded with [`Session::create_script`](crate::gir::Session::create_script).
 ///
 /// A handle: cloning it takes another reference to the same object. It is `Send` and `Sync`.
+///
+/// # Example
+///
+/// ```no_run
+/// # fn main() -> Result<(), frida::Error> {
+/// use frida::{BuildOptions, Compiler, DeviceManager, TypeCheckMode};
+///
+/// // Bundle a TypeScript agent, as `frida-compile` does, then load the bundle.
+/// let manager = DeviceManager::new()?;
+/// let compiler = Compiler::new(Some(&*manager))?;
+/// let _diagnostics = compiler.connect_diagnostics(|diagnostics| println!("{diagnostics:?}"));
+/// let options = BuildOptions::new().project_root("/path/to/agent").type_check(TypeCheckMode::None);
+/// let bundle = compiler.build("index.ts", Some(&options), None)?;
+///
+/// let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+/// session.create_script(&bundle, None, None)?.load(None)?;
+/// # Ok(())
+/// # }
+/// ```
 pub struct Compiler: frida_sys::FridaCompiler = frida_sys::frida_compiler_get_type;
 parent: crate::gir::Object;
 ancestors: [crate::gir::Object];

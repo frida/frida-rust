@@ -7,6 +7,23 @@ crate::gir::runtime::object_type! {
 /// `Device:bus`.
 ///
 /// A handle: cloning it takes another reference to the same object. It is `Send` and `Sync`.
+///
+/// # Example
+///
+/// ```no_run
+/// # fn main() -> Result<(), frida::Error> {
+/// use frida::DeviceManager;
+/// use serde_json::json;
+///
+/// let manager = DeviceManager::new()?;
+/// let device = manager.get_device_by_id("remote-device-id", None, None)?;
+/// let bus = device.bus()?;
+/// let _messages = bus.connect_message(|json, _data| println!("bus: {json}"));
+/// bus.attach(None)?;
+/// bus.post(&json!({ "type": "ping" }).to_string(), None)?;
+/// # Ok(())
+/// # }
+/// ```
 pub struct Bus: frida_sys::FridaBus = frida_sys::frida_bus_get_type;
 parent: crate::gir::Object;
 ancestors: [crate::gir::Object];
