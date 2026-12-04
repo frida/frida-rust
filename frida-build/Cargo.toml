@@ -17,3 +17,7 @@ reqwest = { version = "0.13", default-features = false, features = [
 ] }
 tar = "0.4.46"
 xz = "0.1.0"
+
+# A build-script helper: a panic is how a build script fails, so it does not take the
+# workspace's no-panic lints.
+[lints]

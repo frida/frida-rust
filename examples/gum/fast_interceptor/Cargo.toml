@@ -11,3 +11,6 @@ frida-gum = { path = "../../../frida-gum" }
 lazy_static = "1.5"
 ctor = "0.2"
 libc = "0.2.191"
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

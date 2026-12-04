@@ -7,3 +7,6 @@ publish = false
 
 [dependencies]
 frida = { path = "../../../frida", features = ["auto-download"] }
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

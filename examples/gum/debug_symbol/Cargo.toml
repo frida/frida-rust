@@ -9,3 +9,6 @@ publish = false
 [dependencies]
 frida-gum = { path = "../../../frida-gum", features = ["invocation-listener"] }
 lazy_static = "1.5"
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

@@ -15,3 +15,6 @@ auto-download = ["frida-gum/auto-download"]
 [dependencies]
 frida-gum = { path = "../../../frida-gum", features = ["script"] }
 lazy_static = "1.5"
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

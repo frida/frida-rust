@@ -12,3 +12,6 @@ frida-gum = { path = "../../../frida-gum", features = [
 ] }
 libc = "0.2"
 libloading = "0.8"
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]
