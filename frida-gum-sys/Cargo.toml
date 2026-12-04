@@ -19,7 +19,7 @@ stalker-params = ["cc"]
 js = ["cc"]
 
 [build-dependencies]
-bindgen = "0.72.1"
+bindgen = "0.73.2"
 cc = { version = "1", optional = true }
 frida-build = { path = "../frida-build", optional = true, version = "0.17.2" }
 

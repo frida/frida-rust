@@ -11,7 +11,7 @@ description.workspace = true
 auto-download = ["frida-build"]
 
 [build-dependencies]
-bindgen = "0.72.1"
+bindgen = "0.73.2"
 frida-build = { path = "../frida-build", optional = true, version = "0.17.2" }
 
 [badges]

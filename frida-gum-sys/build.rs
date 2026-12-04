@@ -121,14 +121,24 @@ fn main() {
         .header("stalker_observer.h")
         .header("stalker_params.h")
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
-        // These libc declarations leak in through the devkit headers and
-        // collide with rustc's runtime-symbol lint (`usize` vs `u64`
-        // signatures). The wrappers do not use them.
-        .blocklist_function("memcmp")
+        // These libc declarations leak in through the devkit headers, and
+        // bindgen declares them with C's types (`c_ulong`, `c_uint`), which
+        // rustc's runtime-symbol lint rejects: it checks exactly these (see
+        // `suspicious_runtime_symbol_definitions`). The wrappers use none of them.
         .blocklist_function("memcpy")
         .blocklist_function("memmove")
         .blocklist_function("memset")
+        .blocklist_function("memcmp")
+        .blocklist_function("bcmp")
         .blocklist_function("strlen")
+        .blocklist_function("open")
+        .blocklist_function("read")
+        .blocklist_function("write")
+        .blocklist_function("close")
+        .blocklist_function("malloc")
+        .blocklist_function("realloc")
+        .blocklist_function("free")
+        .blocklist_function("exit")
         .blocklist_type("GumChainedPtr64Rebase")
         .blocklist_type("GumChainedPtrArm64eRebase")
         .blocklist_type("_GumChainedPtr64Rebase")
