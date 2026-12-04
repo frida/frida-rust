@@ -1,6 +1,10 @@
-# frida [![docs.rs](https://docs.rs/frida/badge.svg)](https://docs.rs/frida)
+# frida [![docs](https://img.shields.io/badge/docs-gir--bindings-blue)](https://kkuehl.github.io/frida-rust/frida/)
 
 Rust bindings for [Frida](https://frida.re).
+
+The API documentation of this branch, with a guide on its front page, is at
+<https://kkuehl.github.io/frida-rust/frida/>, built from `kkuehl/gir-bindings` on every
+push. (docs.rs has the crate as published from upstream, without the generated API.)
 
 ## Before Installing
 
@@ -11,12 +15,11 @@ Or: use the `auto-download` feature to install Frida.
 
 See the documentation for usage instructions.
 
-## `frida::gir`: the generated API
+## The generated API
 
-`frida::gir` is frida-core's whole public API, generated from the `frida-core.gir` file
+The crate is frida-core's whole public API, generated from the `frida-core.gir` file
 that ships in every frida-core devkit, the same description frida-python, frida-node and
-frida-swift are generated from. It sits beside the older hand-written types at the crate
-root, which it is meant to replace.
+frida-swift are generated from.
 
 ```rust,no_run
 use frida::{DeviceManager, SpawnOptions};
