@@ -7,6 +7,22 @@
 /// A value: build it in one expression with [`new`](Self::new) and the setters named after its fields, which
 /// consume and return it. A field left at its default leaves frida-core's default.
 /// It is built into a new frida-core object for each call that takes it.
+///
+/// # Example
+///
+/// ```no_run
+/// # fn main() -> Result<(), frida::Error> {
+/// use frida::{DeviceManager, ScriptOptions, ScriptRuntime};
+///
+/// let manager = DeviceManager::new()?;
+/// let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+/// // Name the script (stack traces show it) and pick the V8 runtime over QuickJS.
+/// let options = ScriptOptions::new().name("tracer").runtime(ScriptRuntime::V8);
+/// let script = session.create_script("console.log(Script.runtime);", Some(&options), None)?;
+/// script.load(None)?;
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ScriptOptions {

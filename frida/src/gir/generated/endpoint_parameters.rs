@@ -8,6 +8,21 @@
 /// A value: build it in one expression with [`new`](Self::new) and the setters named after its fields, which
 /// consume and return it. A field left at its default leaves frida-core's default.
 /// It is built into a new frida-core object for each call that takes it.
+///
+/// # Example
+///
+/// ```no_run
+/// # fn main() -> Result<(), frida::Error> {
+/// use frida::{ControlService, ControlServiceOptions, EndpointParameters};
+///
+/// // Serve this machine to remote frida clients, as frida-server does.
+/// let params = EndpointParameters::new(27042).address("0.0.0.0");
+/// let options = ControlServiceOptions::new().enable_preload(true);
+/// let service = ControlService::new(&params, Some(&options))?;
+/// service.start(None)?;
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct EndpointParameters {

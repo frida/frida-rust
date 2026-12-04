@@ -323,6 +323,22 @@ impl Session {
     /// - frida-core's error, if the call fails.
     /// - [`ErrorKind::Cancelled`](crate::gir::ErrorKind::Cancelled), if `cancellable` is cancelled.
     /// - [`ErrorKind::InvalidArgument`](crate::gir::ErrorKind::InvalidArgument), if `source`, `options` cannot be passed to C: a string holding a NUL byte, a path that is not UTF-8, or a value too large for its C type.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use frida::DeviceManager;
+    ///
+    /// let manager = DeviceManager::new()?;
+    /// let session = manager.get_local_device()?.attach(std::process::id(), None, None)?;
+    /// // Compile once, then create the script from the bytecode as often as needed.
+    /// let bytecode = session.compile_script("send(Process.id);", None, None)?;
+    /// let script = session.create_script_from_bytes(&bytecode, None, None)?;
+    /// script.load(None)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn compile_script(
         &self,
         source: &str,

@@ -721,6 +721,36 @@ impl Device {
     /// - frida-core's error, if the call fails.
     /// - [`ErrorKind::Cancelled`](crate::gir::ErrorKind::Cancelled), if `cancellable` is cancelled.
     /// - [`ErrorKind::InvalidArgument`](crate::gir::ErrorKind::InvalidArgument), if `options` cannot be passed to C: a string holding a NUL byte, a path that is not UTF-8, or a value too large for its C type.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use std::sync::mpsc;
+    /// use frida::DeviceManager;
+    ///
+    /// let manager = DeviceManager::new()?;
+    /// let device = manager.get_device_by_type(frida::DeviceType::Usb, None, None)?;
+    ///
+    /// // A handler runs on frida-core's thread: hand the pid to this one, and make the
+    /// // blocking calls here.
+    /// let (sender, spawned) = mpsc::channel();
+    /// let _added = device.connect_spawn_added(move |spawn| {
+    ///     let _ = sender.send((spawn.pid(), spawn.identifier()));
+    /// });
+    /// device.enable_spawn_gating(None, None)?;
+    /// for (pid, identifier) in spawned {
+    ///     println!("{pid} is starting: {identifier:?}");
+    ///     let session = device.attach(pid, None, None)?;
+    ///     let script = session.create_script("console.log('early');", None, None)?;
+    ///     script.load(None)?;
+    ///     device.resume(pid, None)?;
+    ///     // Leave the script loaded, and the session attached, after this iteration.
+    ///     let _ = (script.keep(), session.keep());
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn enable_spawn_gating(
         &self,
         options: Option<&crate::gir::SpawnGatingOptions>,
@@ -943,6 +973,26 @@ impl Device {
     /// - frida-core's error, if the call fails.
     /// - [`ErrorKind::Cancelled`](crate::gir::ErrorKind::Cancelled), if `cancellable` is cancelled.
     /// - [`ErrorKind::InvalidArgument`](crate::gir::ErrorKind::InvalidArgument), if `data` cannot be passed to C: a string holding a NUL byte, a path that is not UTF-8, or a value too large for its C type.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), frida::Error> {
+    /// use frida::{DeviceManager, SpawnOptions, Stdio};
+    ///
+    /// let manager = DeviceManager::new()?;
+    /// let device = manager.get_local_device()?;
+    /// let _output = device.connect_output(|pid, fd, data| {
+    ///     println!("{pid} fd {fd}: {}", String::from_utf8_lossy(data));
+    /// });
+    /// let options = SpawnOptions::new().argv(["/bin/cat"]).stdio(Stdio::Pipe);
+    /// let pid = device.spawn("/bin/cat", Some(&options), None)?;
+    /// device.resume(pid, None)?;
+    /// device.input(pid, b"hello
+    /// ", None)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn input(
         &self,
         pid: u32,
