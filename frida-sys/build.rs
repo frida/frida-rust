@@ -26,7 +26,9 @@ fn main() {
     let include_dir = {
         let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
         println!("cargo:rustc-link-search={manifest_dir}");
-        println!("cargo:rustc-link-lib=frida-core");
+        // Static, as with `auto-download`: linked as a plain library, the 32-bit Linux devkit
+        // crashes at startup in its Go runtime.
+        println!("cargo:rustc-link-lib=static=frida-core");
         manifest_dir
     };
 
