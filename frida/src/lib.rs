@@ -238,6 +238,7 @@
 
 #![deny(warnings)]
 #![deny(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod gir;
 pub use gir::*;

@@ -23,6 +23,8 @@ maintenance = { status = "experimental" }
 
 [package.metadata.docs.rs]
 features = []
+# Marks what only some platforms have ("Available on non-Windows only"); see lib.rs.
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lints]
 workspace = true
