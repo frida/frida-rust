@@ -155,16 +155,19 @@ impl<'a> Instruction<'a> {
         unsafe { frida_gum_sys::gum_stalker_iterator_get_capstone(self.parent) }
     }
 
-    /// Reserve a register that this instruction does not use to hold this thread's user data,
-    /// the pointer the transformer gives Stalker for each thread it follows, and get it as a
-    /// capstone register.
+    /// Reserve a register to hold this thread's user data, the pointer the transformer gives
+    /// Stalker for each thread it follows, and get it as a capstone register. Code the
+    /// transformer writes before this instruction may use it.
     ///
     /// Unless a register is already reserved, this writes code that saves the register and
     /// loads the pointer into it. The register is given back, and its value restored, before
     /// the first instruction that uses it and at the end of the block.
     ///
-    /// Returns `None` where Gum has no register to spare: it chooses among a few, only two of
-    /// them on 32-bit x86, and this instruction uses them all.
+    /// Gum prefers a register this instruction does not use. It chooses among a few, only two
+    /// on 32-bit x86 (ESI and EDI). When this instruction uses them all, it still gets one,
+    /// given back before the instruction runs.
+    ///
+    /// Returns `None` only if Gum answers with capstone's invalid register.
     pub fn user_data_reg(&self) -> Option<frida_gum_sys::GumCpuReg> {
         let register =
             unsafe { frida_gum_sys::gum_stalker_iterator_get_user_data_reg(self.parent) };
