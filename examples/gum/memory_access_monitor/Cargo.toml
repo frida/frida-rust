@@ -11,3 +11,6 @@ publish = false
 frida-gum = { path = "../../../frida-gum", features = [
     "memory-access-monitor",
 ] }
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

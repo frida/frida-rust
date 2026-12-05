@@ -22,3 +22,28 @@ edition = "2024"
 license = "wxWindows"
 repository = "https://github.com/frida/frida-rust"
 description = "Rust bindings for Frida"
+
+[workspace.lints.rust]
+warnings = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+# No panics in production code: return an error, or prove the case cannot happen in the
+# types. (clippy.toml lets tests unwrap and index.)
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# Index and slice with get() and checked ranges; above all buffers whose length comes
+# from Frida or C. (clippy.toml lets tests index.)
+indexing_slicing = "deny"
+# A library documents its public errors, panics and unsafe.
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+missing_safety_doc = "deny"
+# A return value that must not be ignored, such as [`Owned`] and `Error`.
+must_use_candidate = "deny"

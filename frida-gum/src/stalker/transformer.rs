@@ -40,6 +40,16 @@ unsafe extern "C" fn put_callout_destroy(user_data: *mut c_void) {
     }
 }
 
+/// Memory-access category reported by [`StalkerIterator::memory_access`].
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[repr(i32)]
+pub enum MemoryAccess {
+    /// Other code is allowed to access the page concurrently.
+    Open = frida_gum_sys::GumMemoryAccess_GUM_MEMORY_ACCESS_OPEN as _,
+    /// The instruction has exclusive access to the page.
+    Exclusive = frida_gum_sys::GumMemoryAccess_GUM_MEMORY_ACCESS_EXCLUSIVE as _,
+}
+
 impl<'a> StalkerIterator<'a> {
     fn from_raw(iterator: *mut frida_gum_sys::GumStalkerIterator) -> StalkerIterator<'a> {
         StalkerIterator {
@@ -68,6 +78,28 @@ impl<'a> StalkerIterator<'a> {
 
     pub fn put_chaining_return(&self) {
         unsafe { frida_gum_sys::gum_stalker_iterator_put_chaining_return(self.iterator) };
+    }
+
+    /// Get the underlying capstone handle used to decode instructions.
+    ///
+    /// The handle is owned by the iterator and is valid only for the lifetime
+    /// of the current transformer callback. Pass it to capstone's `cs_*` APIs
+    /// to inspect instructions in greater depth than the default `Insn` view.
+    pub fn capstone_handle(&self) -> frida_gum_sys::csh {
+        unsafe { frida_gum_sys::gum_stalker_iterator_get_capstone(self.iterator) }
+    }
+
+    /// Get the memory-access category of the current instruction.
+    ///
+    /// `Exclusive` means the instruction is operating on a region that is
+    /// guaranteed not to race with other code; `Open` is the default.
+    pub fn memory_access(&self) -> MemoryAccess {
+        let raw = unsafe { frida_gum_sys::gum_stalker_iterator_get_memory_access(self.iterator) };
+        if raw == frida_gum_sys::GumMemoryAccess_GUM_MEMORY_ACCESS_EXCLUSIVE {
+            MemoryAccess::Exclusive
+        } else {
+            MemoryAccess::Open
+        }
     }
 }
 
@@ -115,6 +147,42 @@ impl<'a> Instruction<'a> {
 
     pub fn instr(&self) -> &Insn {
         &self.instr
+    }
+
+    /// Get the capstone handle for decoding (see
+    /// [`StalkerIterator::capstone_handle`]).
+    pub fn capstone_handle(&self) -> frida_gum_sys::csh {
+        unsafe { frida_gum_sys::gum_stalker_iterator_get_capstone(self.parent) }
+    }
+
+    /// Reserve a register to hold this thread's user data, the pointer the transformer gives
+    /// Stalker for each thread it follows, and get it as a capstone register. Code the
+    /// transformer writes before this instruction may use it.
+    ///
+    /// Unless a register is already reserved, this writes code that saves the register and
+    /// loads the pointer into it. The register is given back, and its value restored, before
+    /// the first instruction that uses it and at the end of the block.
+    ///
+    /// Gum prefers a register this instruction does not use. It chooses among a few, only two
+    /// on 32-bit x86 (ESI and EDI). When this instruction uses them all, it still gets one,
+    /// given back before the instruction runs.
+    ///
+    /// Returns `None` only if Gum answers with capstone's invalid register.
+    pub fn user_data_reg(&self) -> Option<frida_gum_sys::GumCpuReg> {
+        let register =
+            unsafe { frida_gum_sys::gum_stalker_iterator_get_user_data_reg(self.parent) };
+        // Zero is capstone's invalid register on every architecture.
+        (register as i64 != 0).then_some(register)
+    }
+
+    /// Get the memory-access category of this instruction.
+    pub fn memory_access(&self) -> MemoryAccess {
+        let raw = unsafe { frida_gum_sys::gum_stalker_iterator_get_memory_access(self.parent) };
+        if raw == frida_gum_sys::GumMemoryAccess_GUM_MEMORY_ACCESS_EXCLUSIVE {
+            MemoryAccess::Exclusive
+        } else {
+            MemoryAccess::Open
+        }
     }
 }
 

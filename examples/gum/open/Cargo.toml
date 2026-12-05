@@ -11,3 +11,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 frida-gum = { path = "../../../frida-gum", features = ["invocation-listener"] }
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

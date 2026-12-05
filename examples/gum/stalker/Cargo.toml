@@ -12,4 +12,7 @@ frida-gum = { path = "../../../frida-gum", features = [
     "invocation-listener",
 ] }
 frida-gum-sys = { path = "../../../frida-gum-sys" }
-lazy_static = "1.4"
+lazy_static = "1.5"
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]
