@@ -95,6 +95,14 @@ jobs:
           - os: macOS-latest
             arch: x86
     runs-on: ${{ matrix.os }}
+    env:
+      # rustdoc links a cross-compiled doctest with the host's linker setup: on the
+      # x86_64 Linux runner that is rust-lld (`-fuse-ld=lld`), which links the i686
+      # objects as elf64-x86-64 and fails. The test binaries are linked by rustc
+      # with the i686 target's own setup and are fine. gcc takes the last
+      # `-fuse-ld`, and `-C link-arg` comes after rustc's, so the doctests go back
+      # to the system linker. (`-C linker-features=-lld` is unstable for i686.)
+      RUSTDOCFLAGS: ${{ matrix.target == 'i686-unknown-linux-gnu' && '-C link-arg=-fuse-ld=bfd' || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
