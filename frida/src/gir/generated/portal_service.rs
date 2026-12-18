@@ -1050,16 +1050,11 @@ impl std::fmt::Debug for PortalService {
     }
 }
 
-crate::gir::owned::release!(PortalService, |object| {
+crate::gir::owned::release!(PortalService, |object, finished, data| {
     // SAFETY: on frida-core's thread, with an instance of PortalService; the async form
-    // with no callback starts the release and frees its own state when done.
+    // starts the release, and calls `finished` with `data` when it is complete.
     unsafe {
-        frida_sys::frida_portal_service_stop(
-            object.cast(),
-            std::ptr::null_mut(),
-            None,
-            std::ptr::null_mut(),
-        );
+        frida_sys::frida_portal_service_stop(object.cast(), std::ptr::null_mut(), finished, data);
     }
 });
 

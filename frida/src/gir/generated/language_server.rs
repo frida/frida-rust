@@ -221,11 +221,14 @@ impl std::fmt::Debug for LanguageServer {
     }
 }
 
-crate::gir::owned::release!(LanguageServer, |object| {
-    // SAFETY: on frida-core's thread, with an instance of LanguageServer; the async form
-    // with no callback starts the release and frees its own state when done.
+crate::gir::owned::release!(LanguageServer, |object, finished, data| {
+    // SAFETY: on frida-core's thread, with an instance of LanguageServer; the release is
+    // complete when the call returns, which `finished` is then told with `data`.
     unsafe {
         frida_sys::frida_language_server_stop(object.cast());
+        if let Some(finished) = finished {
+            finished(object, std::ptr::null_mut(), data);
+        }
     }
 });
 

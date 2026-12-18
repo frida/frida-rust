@@ -971,16 +971,11 @@ impl std::fmt::Debug for DeviceManager {
     }
 }
 
-crate::gir::owned::release!(DeviceManager, |object| {
+crate::gir::owned::release!(DeviceManager, |object, finished, data| {
     // SAFETY: on frida-core's thread, with an instance of DeviceManager; the async form
-    // with no callback starts the release and frees its own state when done.
+    // starts the release, and calls `finished` with `data` when it is complete.
     unsafe {
-        frida_sys::frida_device_manager_close(
-            object.cast(),
-            std::ptr::null_mut(),
-            None,
-            std::ptr::null_mut(),
-        );
+        frida_sys::frida_device_manager_close(object.cast(), std::ptr::null_mut(), finished, data);
     }
 });
 

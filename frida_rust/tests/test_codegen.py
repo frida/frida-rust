@@ -418,9 +418,11 @@ class OwnerAndListTest(unittest.TestCase):
     def test_the_owner_releases_with_the_async_form_and_explicitly_with_the_sync_one(self):
         _, files = self.generate()
         code = files["tool.rs"]
-        self.assertIn("crate::gir::owned::release!(Tool, |object| {", code)
+        self.assertIn("crate::gir::owned::release!(Tool, |object, finished, data| {", code)
+        # The runtime's callback goes to the release, which calls it when it has finished:
+        # until then frida-core is not deinitialized.
         self.assertIn(
-            "frida_sys::frida_tool_close(object.cast(), std::ptr::null_mut(), None, std::ptr::null_mut())",
+            "frida_sys::frida_tool_close(object.cast(), std::ptr::null_mut(), finished, data)",
             code,
         )
         self.assertIn("impl crate::gir::Owned<Tool> {", code)

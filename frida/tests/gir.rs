@@ -41,13 +41,21 @@ fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
-/// Waits for the reference count to settle at `expected`. Dropping a handle calls
-/// `frida_unref`, which gives the reference back on frida-core's main loop, not at once.
+/// Checks that the reference count has settled at `expected`. Dropping a handle calls
+/// `frida_unref`, which gives the reference back on frida-core's main loop, not at once:
+/// in an idle source of high priority. So this queues a closure there, which the main loop
+/// runs only once it has nothing of higher priority left, and waits for it. That is not a
+/// matter of time: frida-core's thread may be busy for seconds, as it is while it loads
+/// its agent into this process for another test (measured: 10 s, with twelve of this
+/// binary running at once).
 fn assert_ref_count_settles<T: ObjectType>(handle: &T, expected: u32, what: &str) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while ref_count(handle) != expected && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    let (ran, done) = std::sync::mpsc::channel();
+    frida::schedule_on_frida_thread(move || {
+        let _ = ran.send(());
+    })
+    .unwrap();
+    done.recv_timeout(Duration::from_secs(300))
+        .expect("frida-core's thread runs what is queued on it");
     assert_eq!(ref_count(handle), expected, "{what}");
 }
 
@@ -262,6 +270,13 @@ fn a_predicate_closure_finds_a_device_and_its_panic_comes_back() {
 ///
 /// 17.28.1 shares the agent container across sessions (frida/frida-core#1306),
 /// and the loop passes on that devkit, so this runs with the rest again.
+///
+/// The loop does not call `frida::deinit` between its rounds, as the reproduction did:
+/// deinitializing is final, and this binary's other tests need frida-core after it. The
+/// call used to fail, harmlessly, while the releases the drops had queued were still
+/// alive, but it won that race now and then (measured: once in 72 runs of this binary,
+/// twelve at a time), and the tests after it failed with "frida-core has been
+/// deinitialized". `tests/gir_deinit.rs` has `deinit` to itself.
 #[test]
 fn a_second_device_manager_after_attaching_to_this_process() {
     let _serial = serial();
@@ -275,7 +290,6 @@ fn a_second_device_manager_after_attaching_to_this_process() {
         drop(session);
         drop(device);
         drop(manager);
-        frida::deinit().ok();
         eprintln!("round {round} released");
     }
 }

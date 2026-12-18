@@ -45,8 +45,9 @@
 //! signal handler, where a blocking call would have to run a nested main loop under the
 //! handler, the release runs once the handler has returned. It cannot panic either,
 //! during unwinding or otherwise. The object stays alive, and frida-core initialized,
-//! until the release has run. Releases queued from one thread run in the order they were
-//! queued, so dropping a script's owner and then its session's unloads, then detaches.
+//! until the release has finished: [`deinit`](crate::gir::deinit) fails until then.
+//! Releases queued from one thread start in the order they were queued, so dropping a
+//! script's owner and then its session's unloads, then detaches.
 //!
 //! [`keep`](Owned::keep) gives up ownership without releasing, for a resource that should
 //! stay open, such as an eternalized script.
@@ -65,23 +66,34 @@ pub(crate) mod sealed {
 /// [`Session`](crate::gir::Session)'s `detach`. Implemented by the generated classes
 /// only.
 pub trait Release: ObjectType + sealed::Sealed {
-    /// Starts the release of `object`, on frida-core's thread, without waiting for it.
+    /// Starts the release of `object`, on frida-core's thread, without waiting for it,
+    /// and has `finished` called there with `data`, once, when the release is complete.
     ///
     /// # Safety
     ///
-    /// Called on frida-core's thread, with an instance of this class.
+    /// Called on frida-core's thread, with an instance of this class, and a callback
+    /// that is sound to call with `data`.
     #[doc(hidden)]
-    unsafe fn start_release(object: *mut frida_sys::GObject);
+    unsafe fn start_release(
+        object: *mut frida_sys::GObject,
+        finished: frida_sys::GAsyncReadyCallback,
+        data: frida_sys::gpointer,
+    );
 }
 
 /// Implements [`Release`] for a class: `$start` is called on frida-core's thread with the
-/// object's pointer.
+/// object's pointer, and with the callback and its user data to hand to the release, for
+/// it to call when it is complete.
 macro_rules! release {
-    ($class:ty, |$object:ident| $start:expr) => {
+    ($class:ty, |$object:ident, $finished:ident, $data:ident| $start:expr) => {
         impl crate::gir::owned::sealed::Sealed for $class {}
 
         impl crate::gir::Release for $class {
-            unsafe fn start_release($object: *mut frida_sys::GObject) {
+            unsafe fn start_release(
+                $object: *mut frida_sys::GObject,
+                $finished: frida_sys::GAsyncReadyCallback,
+                $data: frida_sys::gpointer,
+            ) {
                 $start
             }
         }

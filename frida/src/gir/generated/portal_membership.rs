@@ -61,15 +61,15 @@ impl std::fmt::Debug for PortalMembership {
     }
 }
 
-crate::gir::owned::release!(PortalMembership, |object| {
+crate::gir::owned::release!(PortalMembership, |object, finished, data| {
     // SAFETY: on frida-core's thread, with an instance of PortalMembership; the async form
-    // with no callback starts the release and frees its own state when done.
+    // starts the release, and calls `finished` with `data` when it is complete.
     unsafe {
         frida_sys::frida_portal_membership_terminate(
             object.cast(),
             std::ptr::null_mut(),
-            None,
-            std::ptr::null_mut(),
+            finished,
+            data,
         );
     }
 });

@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use crate::Variant;
 use crate::gir::marshal;
+use crate::gir::runtime;
 use crate::gir::{
     ApplicationQueryOptions, BareboneCallArgument, BareboneCallArgumentRole,
     BareboneLinuxKernelConfig, BarebonePhysicalAllocatorConfig, BareboneSocketTransportConfig,
@@ -246,11 +247,60 @@ fn a_value_holds_its_handles_and_the_object_takes_its_own_reference() {
     );
     drop(object);
     drop(options);
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while ref_count(&relay_object) != before && std::time::Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    // `frida_unref` gives a reference back on frida-core's thread, in an idle source of
+    // high priority, so it has by the time that thread runs what is queued after it.
+    runtime::run_on_frida_thread(|| ());
     assert_eq!(ref_count(&relay_object), before, "and gives it back");
+}
+
+/// What a dropped owner's release is given to call when it has finished, kept by
+/// `parked_release` for the test to call.
+static PARKED: std::sync::Mutex<Option<(frida_sys::GAsyncReadyCallback, usize)>> =
+    std::sync::Mutex::new(None);
+
+/// A release that starts and does not finish until the test finishes it.
+unsafe fn parked_release(
+    _object: *mut frida_sys::GObject,
+    finished: frida_sys::GAsyncReadyCallback,
+    data: frida_sys::gpointer,
+) {
+    *PARKED.lock().unwrap() = Some((finished, data as usize));
+}
+
+#[test]
+fn a_release_that_has_started_keeps_its_object_alive_until_it_has_finished() {
+    let relay = Relay::new("192.0.2.1:3478", "user", "pass", RelayKind::TurnTcp).unwrap();
+    let object = relay.as_object().clone();
+    let before = ref_count(&object);
+
+    runtime::release_later(object.clone(), parked_release);
+    // The release is queued behind nothing but itself: it has started by now.
+    runtime::run_on_frida_thread(|| ());
+    let (finished, data) = PARKED
+        .lock()
+        .unwrap()
+        .take()
+        .expect("the release was started");
+    assert_eq!(
+        ref_count(&object),
+        before + 1,
+        "a release under way holds its handle, which is what makes `deinit` wait for it"
+    );
+
+    let finished = finished.expect("a release is given a callback to call when it has finished");
+    runtime::run_on_frida_thread(move || {
+        // SAFETY: the callback `release_later` handed out, with its own data, once, on
+        // frida-core's thread, as a release would call it.
+        unsafe {
+            finished(
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                data as frida_sys::gpointer,
+            );
+        }
+    });
+    runtime::run_on_frida_thread(|| ());
+    assert_eq!(ref_count(&object), before, "and gives it back once it has");
 }
 
 #[test]

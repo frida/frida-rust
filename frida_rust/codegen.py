@@ -1079,9 +1079,10 @@ class Generator:
         path = self.path(obj.name)
         m = obj.method(release)
         if m is not None and m.is_async:
-            # Dropping starts the async form, with no cancellable and no callback: the
-            # core's arguments, then the callback and its user data, which it leaves out
-            # and which come last.
+            # Dropping starts the async form, with no cancellable: the core's arguments,
+            # then the callback and its user data, which it leaves out and which come
+            # last. The callback is the runtime's, which keeps frida-core from being
+            # deinitialized until the release has finished.
             args = ["object.cast()"]
             for p in m.parameters:
                 if p.type.name != "Gio.Cancellable":
@@ -1091,12 +1092,24 @@ class Generator:
             types = [self.element_type_name(e) for e in parameter_elements(m.element)[len(m.parameters):]]
             if types != [GIR_ASYNC_CALLBACK, "gpointer"]:
                 raise Unsupported(f"{release}: its async form does not end in a callback and its user data: {tail}")
-            args += ["None", "std::ptr::null_mut()"]
-            start = f"frida_sys::{m.c_identifier}({', '.join(args)})"
+            args += ["finished", "data"]
+            start = f"frida_sys::{m.c_identifier}({', '.join(args)});"
+            how = (
+                "the async form\n"
+                "// starts the release, and calls `finished` with `data` when it is complete.\n"
+            )
         else:
             if m is None or m.parameters or m.throws:
                 raise Unsupported(f"{release}: no release method without arguments")
-            start = f"frida_sys::{m.c_identifier}(object.cast())"
+            start = (
+                f"frida_sys::{m.c_identifier}(object.cast());\n"
+                "if let Some(finished) = finished {\n"
+                "finished(object, std::ptr::null_mut(), data);\n}"
+            )
+            how = (
+                "the release is\n"
+                "// complete when the call returns, which `finished` is then told with `data`.\n"
+            )
         gen = self.generated_callables.get(f"{path}.{release}")
         if gen is None:
             raise Unsupported(f"{release}: the release method was not generated")
@@ -1108,10 +1121,9 @@ class Generator:
             "dropping it, this waits for the release to finish.",
         ])
         return (
-            f"crate::gir::owned::release!({name}, |object| {{\n"
-            f"// SAFETY: on frida-core's thread, with an instance of {name}; the async form\n"
-            "// with no callback starts the release and frees its own state when done.\n"
-            f"unsafe {{ {start}; }}\n}});\n\n"
+            f"crate::gir::owned::release!({name}, |object, finished, data| {{\n"
+            f"// SAFETY: on frida-core's thread, with an instance of {name}; {how}"
+            f"unsafe {{ {start} }}\n}});\n\n"
             f"impl {GIR}::Owned<{name}> {{\n{doc}"
             f"pub fn {gen.rust_name}({', '.join(decls)}){'' if gen.rust_ret == '()' else ' -> ' + gen.rust_ret} {{\n"
             f"self.keep().{gen.rust_name}({call_args}){';' if gen.rust_ret == '()' else ''}\n}}\n}}\n\n"

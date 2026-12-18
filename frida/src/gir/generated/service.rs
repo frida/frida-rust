@@ -251,16 +251,11 @@ impl std::fmt::Debug for Service {
     }
 }
 
-crate::gir::owned::release!(Service, |object| {
+crate::gir::owned::release!(Service, |object, finished, data| {
     // SAFETY: on frida-core's thread, with an instance of Service; the async form
-    // with no callback starts the release and frees its own state when done.
+    // starts the release, and calls `finished` with `data` when it is complete.
     unsafe {
-        frida_sys::frida_service_cancel(
-            object.cast(),
-            std::ptr::null_mut(),
-            None,
-            std::ptr::null_mut(),
-        );
+        frida_sys::frida_service_cancel(object.cast(), std::ptr::null_mut(), finished, data);
     }
 });
 

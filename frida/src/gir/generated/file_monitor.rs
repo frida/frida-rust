@@ -214,16 +214,11 @@ impl std::fmt::Debug for FileMonitor {
     }
 }
 
-crate::gir::owned::release!(FileMonitor, |object| {
+crate::gir::owned::release!(FileMonitor, |object, finished, data| {
     // SAFETY: on frida-core's thread, with an instance of FileMonitor; the async form
-    // with no callback starts the release and frees its own state when done.
+    // starts the release, and calls `finished` with `data` when it is complete.
     unsafe {
-        frida_sys::frida_file_monitor_disable(
-            object.cast(),
-            std::ptr::null_mut(),
-            None,
-            std::ptr::null_mut(),
-        );
+        frida_sys::frida_file_monitor_disable(object.cast(), std::ptr::null_mut(), finished, data);
     }
 });
 

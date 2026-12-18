@@ -91,7 +91,10 @@ static LIFE: Mutex<()> = Mutex::new(());
 
 /// How many handles (each [`Object`]) and [`Lease`]s are alive. frida-core is not
 /// deinitialized while any is: a handle used after `frida_deinit` would call into a
-/// stopped runtime.
+/// stopped runtime. The release a dropped [`Owned`](crate::gir::Owned) started holds a
+/// handle until it has finished ([`release_later`]): `frida_deinit` stops frida-core's
+/// main loop, so a release still under way would never finish, and `frida_deinit` itself
+/// waits, for ever, for the connections such a release has yet to close.
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 
 fn deinitialized_error() -> Error {
@@ -155,8 +158,11 @@ impl Drop for Lease {
 ///
 /// [`ErrorKind::InvalidOperation`](crate::gir::ErrorKind::InvalidOperation), leaving
 /// frida-core running, while any handle, owner or signal handler from [`frida`](crate) is
-/// alive: drop them first. Deinitializing when frida-core is not initialized, or already
-/// deinitialized, does nothing and succeeds.
+/// alive: drop them first. Dropping an owner starts its release without waiting for it,
+/// and until that release has finished this fails in the same way: call it again a little
+/// later, or release the owners explicitly, which waits (`session.detach(None)`).
+/// Deinitializing when frida-core is not initialized, or already deinitialized, does
+/// nothing and succeeds.
 pub fn deinit() -> Result<(), Error> {
     let _life = LIFE
         .lock()
@@ -351,25 +357,52 @@ where
     run_on_frida_thread(move || AssertSend(f.into_inner()())).into_inner()
 }
 
+/// The call that starts the release of an object, on frida-core's thread: it is given the
+/// object, and the callback to call there with the user data beside it, once, when the
+/// release is complete.
+pub(crate) type StartRelease =
+    unsafe fn(*mut frida_sys::GObject, frida_sys::GAsyncReadyCallback, frida_sys::gpointer);
+
 /// An object and the call that releases it, to run on frida-core's thread.
 struct Release {
-    object: Object,
-    release: unsafe fn(*mut frida_sys::GObject),
+    object: Option<Object>,
+    release: StartRelease,
 }
 
 /// Queues `release` of `object` on frida-core's thread and returns at once: what an
 /// [`Owned`](crate::gir::Owned) does when it is dropped. The object is kept alive, and so
-/// frida-core initialized, until it has run.
+/// frida-core initialized, until the release is complete: a release is asynchronous
+/// (a session's detach, a device manager's close), and frida-core must not be
+/// deinitialized under one that has started and not finished ([`deinit`]).
 ///
 /// It never blocks, so it cannot deadlock, whatever thread it is called on: on
 /// frida-core's own, inside a signal handler, the release runs after the handler returns.
-pub(crate) fn release_later(object: Object, release: unsafe fn(*mut frida_sys::GObject)) {
+pub(crate) fn release_later(object: Object, release: StartRelease) {
     unsafe extern "C" fn run(data: frida_sys::gpointer) -> frida_sys::gboolean {
         // SAFETY: `data` is the Release below, alive until `destroy` runs.
-        let job = unsafe { &*data.cast::<Release>() };
-        // SAFETY: on frida-core's thread, with a live object of the type `release` takes.
-        unsafe { (job.release)(job.object.as_ptr()) };
+        let job = unsafe { &mut *data.cast::<Release>() };
+        if let Some(object) = job.object.take() {
+            let ptr = object.as_ptr();
+            // The object's handle goes with the release, and is dropped when it finishes.
+            let alive = Box::into_raw(Box::new(object));
+            // SAFETY: on frida-core's thread, with a live object of the type `release`
+            // takes; `finished` is sound for the box, which it is given once.
+            unsafe { (job.release)(ptr, Some(finished), alive.cast()) };
+        }
         frida_sys::G_SOURCE_REMOVE as frida_sys::gboolean
+    }
+    unsafe extern "C" fn finished(
+        _source: *mut frida_sys::GObject,
+        _result: *mut frida_sys::GAsyncResult,
+        data: frida_sys::gpointer,
+    ) {
+        // The release's error, if it has one, stays in its result and goes with it, as
+        // `Drop` has nobody to report it to. A panic must not unwind into GLib; dropping
+        // an Object does not panic.
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            // SAFETY: the box made in `run`, freed once, here.
+            drop(unsafe { Box::from_raw(data.cast::<Object>()) })
+        }));
     }
     unsafe extern "C" fn destroy(data: frida_sys::gpointer) {
         // A panic must not unwind into GLib; dropping an Object does not panic.
@@ -378,7 +411,10 @@ pub(crate) fn release_later(object: Object, release: unsafe fn(*mut frida_sys::G
             drop(unsafe { Box::from_raw(data.cast::<Release>()) })
         }));
     }
-    let job = Box::into_raw(Box::new(Release { object, release }));
+    let job = Box::into_raw(Box::new(Release {
+        object: Some(object),
+        release,
+    }));
     // SAFETY: frida-core is initialized while the object is alive; the callbacks match.
     unsafe { schedule(run, job.cast(), destroy) };
 }
