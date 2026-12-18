@@ -30,14 +30,19 @@
 #
 # Run this after bumping FRIDA_VERSION, and commit the result. Running it twice
 # changes nothing. With --fetch-only, it fetches the GIRs, prints their paths in
-# the order the generator's options take them, and generates nothing.
+# the order the generator's options take them, and generates nothing. With
+# --check, it regenerates and fails if that changes what git has in
+# frida/src/gir/generated/: the generator formats what it writes, so that is its
+# output as it is. It needs rustfmt then, and neither cargo nor a devkit.
 set -euo pipefail
 
 fetch_only=0
+check=0
 case "${1:-}" in
   "") ;;
   --fetch-only) fetch_only=1 ;;
-  *) echo "usage: $0 [--fetch-only]" >&2; exit 2 ;;
+  --check) check=1 ;;
+  *) echo "usage: $0 [--fetch-only | --check]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
@@ -145,6 +150,19 @@ PYTHONPATH="$root/frida-bindgen${PYTHONPATH:+:$PYTHONPATH}" "$python" -m frida_r
   --gio-gir "$gio_gir" \
   --output "$root/frida/src/gir/generated" \
   --frida-version "$version"
+
+if [ "$check" = 1 ]; then
+  # Untracked and removed files count too: the generator adds and removes files.
+  if [ -n "$(git status --porcelain -- frida/src/gir/generated)" ]; then
+    git --no-pager diff --stat -- frida/src/gir/generated >&2
+    git status --short -- frida/src/gir/generated >&2
+    echo "update-bindings.sh: frida/src/gir/generated/ is not what the generator writes" \
+      "for Frida $version; run scripts/update-bindings.sh and commit the result" >&2
+    exit 1
+  fi
+  echo "frida's binding is what the generator writes for Frida $version."
+  exit 0
+fi
 
 echo "Formatting and linting the regenerated binding (fmt, clippy --fix, clippy, update, upgrade)..." >&2
 cargo fmt --all
