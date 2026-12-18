@@ -569,6 +569,17 @@
 #define g_cclosure_new_object _frida_g_cclosure_new_object
 #define g_cclosure_new_object_swap _frida_g_cclosure_new_object_swap
 #define g_cclosure_new_swap _frida_g_cclosure_new_swap
+#define g_cf_node_heat _frida_g_cf_node_heat
+#define g_cf_pgo_br_core_id _frida_g_cf_pgo_br_core_id
+#define g_cf_pgo_br_count _frida_g_cf_pgo_br_count
+#define g_cf_pgo_br_not_taken _frida_g_cf_pgo_br_not_taken
+#define g_cf_pgo_br_ordinal _frida_g_cf_pgo_br_ordinal
+#define g_cf_pgo_br_taken _frida_g_cf_pgo_br_taken
+#define g_cf_pgo_core_counts _frida_g_cf_pgo_core_counts
+#define g_cf_pgo_gen_path _frida_g_cf_pgo_gen_path
+#define g_cf_pgo_lbl_counts _frida_g_cf_pgo_lbl_counts
+#define g_cf_pgo_use_path _frida_g_cf_pgo_use_path
+#define g_cf_remat _frida_g_cf_remat
 #define g_charset_converter_get_num_fallbacks _frida_g_charset_converter_get_num_fallbacks
 #define g_charset_converter_get_type _frida_g_charset_converter_get_type
 #define g_charset_converter_get_use_fallback _frida_g_charset_converter_get_use_fallback
@@ -1165,7 +1176,6 @@
 #define g_dbus_subtree_flags_get_type _frida_g_dbus_subtree_flags_get_type
 #define g_dbus_unescape_object_path _frida_g_dbus_unescape_object_path
 #define g_dcgettext _frida_g_dcgettext
-#define g_debug _frida_g_debug
 #define g_debug_controller_dbus_get_type _frida_g_debug_controller_dbus_get_type
 #define g_debug_controller_dbus_new _frida_g_debug_controller_dbus_new
 #define g_debug_controller_dbus_stop _frida_g_debug_controller_dbus_stop
@@ -22695,7 +22705,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(...)     g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_INFO, \
                                                    __FILE__, G_STRINGIFY (__LINE__), \
                                                    G_STRFUNC, __VA_ARGS__)
-#undef g_debug
 #define g_debug(...)    g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_DEBUG, \
                                                    __FILE__, G_STRINGIFY (__LINE__), \
                                                    G_STRFUNC, __VA_ARGS__)
@@ -22718,7 +22727,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(...)     g_log (G_LOG_DOMAIN,         \
                                G_LOG_LEVEL_INFO,     \
                                __VA_ARGS__)
-#undef g_debug
 #define g_debug(...)    g_log (G_LOG_DOMAIN,         \
                                G_LOG_LEVEL_DEBUG,    \
                                __VA_ARGS__)
@@ -22743,7 +22751,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(format...)     g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_INFO, \
                                                          __FILE__, G_STRINGIFY (__LINE__), \
                                                          G_STRFUNC, format)
-#undef g_debug
 #define g_debug(format...)    g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_DEBUG, \
                                                          __FILE__, G_STRINGIFY (__LINE__), \
                                                          G_STRFUNC, format)
@@ -22767,7 +22774,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(format...)       g_log (G_LOG_DOMAIN,         \
                                        G_LOG_LEVEL_INFO,     \
                                        format)
-#undef g_debug
 #define g_debug(format...)      g_log (G_LOG_DOMAIN,         \
                                        G_LOG_LEVEL_DEBUG,    \
                                        format)
@@ -67916,10 +67922,10 @@ G_END_DECLS
 
 #undef __JSON_GLIB_INSIDE__
 
-#define FRIDA_VERSION "17.31.1"
+#define FRIDA_VERSION "17.32.1"
 
 #define FRIDA_MAJOR_VERSION 17
-#define FRIDA_MINOR_VERSION 31
+#define FRIDA_MINOR_VERSION 32
 #define FRIDA_MICRO_VERSION 1
 #define FRIDA_NANO_VERSION 0
 

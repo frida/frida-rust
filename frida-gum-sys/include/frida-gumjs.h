@@ -573,6 +573,17 @@
 #define g_cclosure_new_object _frida_g_cclosure_new_object
 #define g_cclosure_new_object_swap _frida_g_cclosure_new_object_swap
 #define g_cclosure_new_swap _frida_g_cclosure_new_swap
+#define g_cf_node_heat _frida_g_cf_node_heat
+#define g_cf_pgo_br_core_id _frida_g_cf_pgo_br_core_id
+#define g_cf_pgo_br_count _frida_g_cf_pgo_br_count
+#define g_cf_pgo_br_not_taken _frida_g_cf_pgo_br_not_taken
+#define g_cf_pgo_br_ordinal _frida_g_cf_pgo_br_ordinal
+#define g_cf_pgo_br_taken _frida_g_cf_pgo_br_taken
+#define g_cf_pgo_core_counts _frida_g_cf_pgo_core_counts
+#define g_cf_pgo_gen_path _frida_g_cf_pgo_gen_path
+#define g_cf_pgo_lbl_counts _frida_g_cf_pgo_lbl_counts
+#define g_cf_pgo_use_path _frida_g_cf_pgo_use_path
+#define g_cf_remat _frida_g_cf_remat
 #define g_charset_converter_get_num_fallbacks _frida_g_charset_converter_get_num_fallbacks
 #define g_charset_converter_get_type _frida_g_charset_converter_get_type
 #define g_charset_converter_get_use_fallback _frida_g_charset_converter_get_use_fallback
@@ -1169,7 +1180,6 @@
 #define g_dbus_subtree_flags_get_type _frida_g_dbus_subtree_flags_get_type
 #define g_dbus_unescape_object_path _frida_g_dbus_unescape_object_path
 #define g_dcgettext _frida_g_dcgettext
-#define g_debug _frida_g_debug
 #define g_debug_controller_dbus_get_type _frida_g_debug_controller_dbus_get_type
 #define g_debug_controller_dbus_new _frida_g_debug_controller_dbus_new
 #define g_debug_controller_dbus_stop _frida_g_debug_controller_dbus_stop
@@ -22049,7 +22059,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(...)     g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_INFO, \
                                                    __FILE__, G_STRINGIFY (__LINE__), \
                                                    G_STRFUNC, __VA_ARGS__)
-#undef g_debug
 #define g_debug(...)    g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_DEBUG, \
                                                    __FILE__, G_STRINGIFY (__LINE__), \
                                                    G_STRFUNC, __VA_ARGS__)
@@ -22072,7 +22081,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(...)     g_log (G_LOG_DOMAIN,         \
                                G_LOG_LEVEL_INFO,     \
                                __VA_ARGS__)
-#undef g_debug
 #define g_debug(...)    g_log (G_LOG_DOMAIN,         \
                                G_LOG_LEVEL_DEBUG,    \
                                __VA_ARGS__)
@@ -22097,7 +22105,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(format...)     g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_INFO, \
                                                          __FILE__, G_STRINGIFY (__LINE__), \
                                                          G_STRFUNC, format)
-#undef g_debug
 #define g_debug(format...)    g_log_structured_standard (G_LOG_DOMAIN, G_LOG_LEVEL_DEBUG, \
                                                          __FILE__, G_STRINGIFY (__LINE__), \
                                                          G_STRFUNC, format)
@@ -22121,7 +22128,6 @@ void g_log_structured_standard (const gchar    *log_domain,
 #define g_info(format...)       g_log (G_LOG_DOMAIN,         \
                                        G_LOG_LEVEL_INFO,     \
                                        format)
-#undef g_debug
 #define g_debug(format...)      g_log (G_LOG_DOMAIN,         \
                                        G_LOG_LEVEL_DEBUG,    \
                                        format)
@@ -82943,6 +82949,7 @@ enum _GumCpuFeatures
   GUM_CPU_VFPD32          = 1 << 7,
   GUM_CPU_PTRAUTH         = 1 << 8,
   GUM_CPU_MTE             = 1 << 9,
+  GUM_CPU_THUMB2          = 1 << 10,
 };
 
 typedef enum {
@@ -83256,6 +83263,8 @@ typedef enum {
         ~((gsize) (b - 1)))))
 #define GUM_ALIGN_SIZE(s, b) \
     ((((gsize) s) + ((gsize) (b - 1))) & ~((gsize) (b - 1)))
+#define GUM_ALIGN_UINT64(s, b) \
+    ((((guint64) s) + ((guint64) (b - 1))) & ~((guint64) (b - 1)))
 
 #define GUM_FUNCPTR_TO_POINTER(f) (GSIZE_TO_POINTER (f))
 #define GUM_POINTER_TO_FUNCPTR(t, p) ((t) GPOINTER_TO_SIZE (p))
@@ -83639,6 +83648,7 @@ GUM_API gboolean gum_memory_patch_code_pages (GPtrArray * sorted_addresses,
     gboolean coalesce, GumMemoryPatchPagesApplyFunc apply,
     gpointer apply_data);
 GUM_API gboolean gum_memory_can_remap_writable (void);
+GUM_API gboolean gum_memory_can_alias_writable (void);
 GUM_API gpointer gum_memory_try_remap_writable_pages (gpointer first_page,
     guint n_pages);
 GUM_API void gum_memory_dispose_writable_pages (gpointer first_page,
@@ -87604,6 +87614,11 @@ G_END_DECLS
 G_BEGIN_DECLS
 
 typedef struct _GumX86Writer GumX86Writer;
+typedef guint GumX86Addressing;
+typedef GumAddress (* GumX86SlotFunc) (GumX86Writer * writer,
+    GumAddress value, gpointer user_data);
+typedef struct _GumX86Reference GumX86Reference;
+typedef guint GumX86ReferenceKind;
 typedef guint GumX86PtrTarget;
 
 struct _GumX86Writer
@@ -87621,6 +87636,33 @@ struct _GumX86Writer
 
   GumMetalHashTable * label_defs;
   GumMetalArray label_refs;
+
+  GumMetalArray * reference_log;
+  GumX86Addressing addressing;
+  GumX86SlotFunc slot_func;
+  gpointer slot_data;
+};
+
+enum _GumX86Addressing
+{
+  GUM_X86_ADDRESSING_RELATIVE,
+  GUM_X86_ADDRESSING_ABSOLUTE,
+  GUM_X86_ADDRESSING_SLOTTED,
+};
+
+struct _GumX86Reference
+{
+  GumX86ReferenceKind kind;
+  guint size;
+  GumAddress field;
+  GumAddress pc;
+  GumAddress target;
+};
+
+enum _GumX86ReferenceKind
+{
+  GUM_X86_REFERENCE_ADDRESS,
+  GUM_X86_REFERENCE_PC_RELATIVE,
 };
 
 enum _GumX86Reg
@@ -87835,6 +87877,8 @@ GUM_API gboolean gum_x86_writer_put_shr_reg_u8 (GumX86Writer * self,
     GumX86Reg reg, guint8 imm_value);
 GUM_API gboolean gum_x86_writer_put_xor_reg_reg (GumX86Writer * self,
     GumX86Reg dst_reg, GumX86Reg src_reg);
+GUM_API gboolean gum_x86_writer_put_bswap_reg (GumX86Writer * self,
+    GumX86Reg reg);
 
 GUM_API gboolean gum_x86_writer_put_mov_reg_reg (GumX86Writer * self,
     GumX86Reg dst_reg, GumX86Reg src_reg);
@@ -87865,6 +87909,10 @@ GUM_API gboolean gum_x86_writer_put_mov_reg_near_ptr (GumX86Writer * self,
 GUM_API gboolean gum_x86_writer_put_mov_near_ptr_reg (GumX86Writer * self,
     GumAddress dst_address, GumX86Reg src_reg);
 
+GUM_API gboolean gum_x86_writer_put_mov_reg_u32_ptr (GumX86Writer * self,
+    GumX86Reg dst_reg, guint32 address);
+GUM_API gboolean gum_x86_writer_put_mov_u32_ptr_reg (GumX86Writer * self,
+    guint32 address, GumX86Reg src_reg);
 GUM_API gboolean gum_x86_writer_put_mov_fs_u32_ptr_reg (GumX86Writer * self,
     guint32 fs_offset, GumX86Reg src_reg);
 GUM_API gboolean gum_x86_writer_put_mov_reg_fs_u32_ptr (GumX86Writer * self,
@@ -87984,6 +88032,9 @@ G_END_DECLS
 G_BEGIN_DECLS
 
 typedef struct _GumArmWriter GumArmWriter;
+typedef guint GumArmAddressing;
+typedef struct _GumArmReference GumArmReference;
+typedef guint GumArmReferenceKind;
 
 struct _GumArmWriter
 {
@@ -88002,6 +88053,29 @@ struct _GumArmWriter
   GumMetalArray literal_refs;
   const guint32 * earliest_literal_insn;
   guint literal_commit_inhibit;
+
+  GumMetalArray * reference_log;
+  GumArmAddressing call_addressing;
+};
+
+enum _GumArmAddressing
+{
+  GUM_ARM_ADDRESSING_RELATIVE,
+  GUM_ARM_ADDRESSING_ABSOLUTE,
+};
+
+struct _GumArmReference
+{
+  GumArmReferenceKind kind;
+  GumAddress pc;
+  GumAddress target;
+};
+
+enum _GumArmReferenceKind
+{
+  GUM_ARM_REFERENCE_ADDRESS_LITERAL,
+  GUM_ARM_REFERENCE_INTEGER_LITERAL,
+  GUM_ARM_REFERENCE_PC_RELATIVE,
 };
 
 GUM_API GumArmWriter * gum_arm_writer_new (gpointer code_address);
@@ -88020,6 +88094,7 @@ GUM_API guint gum_arm_writer_offset (GumArmWriter * self);
 GUM_API void gum_arm_writer_skip (GumArmWriter * self, guint n_bytes);
 
 GUM_API gboolean gum_arm_writer_flush (GumArmWriter * self);
+GUM_API void gum_arm_writer_commit_literals (GumArmWriter * self);
 
 GUM_API gboolean gum_arm_writer_put_label (GumArmWriter * self,
     gconstpointer id);
@@ -88077,6 +88152,10 @@ GUM_API gboolean gum_arm_writer_put_ldr_reg_reg_offset (GumArmWriter * self,
 GUM_API gboolean gum_arm_writer_put_ldr_cond_reg_reg_offset (
     GumArmWriter * self, arm_cc cc, arm_reg dst_reg, arm_reg src_reg,
     gssize src_offset);
+GUM_API gboolean gum_arm_writer_put_ldrh_reg_reg_offset (GumArmWriter * self,
+    arm_reg dst_reg, arm_reg src_reg, gssize src_offset);
+GUM_API gboolean gum_arm_writer_put_vldr_reg_reg_offset (GumArmWriter * self,
+    arm_reg dst_reg, arm_reg src_reg, gssize src_offset);
 GUM_API void gum_arm_writer_put_ldmia_reg_mask (GumArmWriter * self,
     arm_reg reg, guint16 mask);
 GUM_API void gum_arm_writer_put_ldmia_reg_mask_wb (GumArmWriter * self,
@@ -88095,6 +88174,10 @@ GUM_API void gum_arm_writer_put_mov_reg_reg_shift (GumArmWriter * self,
     guint16 shift_value);
 GUM_API void gum_arm_writer_put_mov_reg_cpsr (GumArmWriter * self, arm_reg reg);
 GUM_API void gum_arm_writer_put_mov_cpsr_reg (GumArmWriter * self, arm_reg reg);
+GUM_API void gum_arm_writer_put_mrc (GumArmWriter * self, guint8 coproc,
+    guint8 opc1, arm_reg dst_reg, guint8 crn, guint8 crm, guint8 opc2);
+GUM_API void gum_arm_writer_put_rev_reg_reg (GumArmWriter * self,
+    arm_reg dst_reg, arm_reg src_reg);
 GUM_API void gum_arm_writer_put_add_reg_u16 (GumArmWriter * self,
     arm_reg dst_reg, guint16 val);
 GUM_API void gum_arm_writer_put_add_reg_u32 (GumArmWriter * self,
@@ -88155,6 +88238,7 @@ struct _GumThumbWriter
   gboolean flush_on_destroy;
 
   GumOS target_os;
+  GumCpuFeatures cpu_features;
 
   guint16 * base;
   guint16 * code;
@@ -88164,6 +88248,9 @@ struct _GumThumbWriter
   GumMetalArray label_refs;
   GumMetalArray literal_refs;
   const guint16 * earliest_literal_insn;
+
+  GumMetalArray * reference_log;
+  GumArmAddressing call_addressing;
 };
 
 GUM_API GumThumbWriter * gum_thumb_writer_new (gpointer code_address);
@@ -88183,6 +88270,7 @@ GUM_API guint gum_thumb_writer_offset (GumThumbWriter * self);
 GUM_API void gum_thumb_writer_skip (GumThumbWriter * self, guint n_bytes);
 
 GUM_API gboolean gum_thumb_writer_flush (GumThumbWriter * self);
+GUM_API void gum_thumb_writer_commit_literals (GumThumbWriter * self);
 
 GUM_API gboolean gum_thumb_writer_put_label (GumThumbWriter * self,
     gconstpointer id);
@@ -88202,6 +88290,8 @@ GUM_API void gum_thumb_writer_put_call_reg_with_arguments_array (
 GUM_API void gum_thumb_writer_put_branch_address (GumThumbWriter * self,
     GumAddress address);
 
+GUM_API void gum_thumb_writer_put_branch_link_address (GumThumbWriter * self,
+    GumAddress address);
 GUM_API gboolean gum_thumb_writer_can_branch_directly_between (
     GumThumbWriter * self, GumAddress from, GumAddress to);
 GUM_API void gum_thumb_writer_put_b_imm (GumThumbWriter * self,
@@ -88257,6 +88347,12 @@ GUM_API void gum_thumb_writer_put_ldrb_reg_reg (GumThumbWriter * self,
     arm_reg dst_reg, arm_reg src_reg);
 void gum_thumb_writer_put_ldrh_reg_reg (GumThumbWriter * self, arm_reg dst_reg,
     arm_reg src_reg);
+void gum_thumb_writer_put_ldrsb_reg_reg (GumThumbWriter * self,
+    arm_reg dst_reg, arm_reg src_reg);
+void gum_thumb_writer_put_ldrsh_reg_reg (GumThumbWriter * self,
+    arm_reg dst_reg, arm_reg src_reg);
+void gum_thumb_writer_put_ldrd_reg_reg_reg (GumThumbWriter * self,
+    arm_reg dst_reg, arm_reg dst_reg2, arm_reg src_reg);
 GUM_API gboolean gum_thumb_writer_put_vldr_reg_reg_offset (
     GumThumbWriter * self, arm_reg dst_reg, arm_reg src_reg, gssize src_offset);
 GUM_API void gum_thumb_writer_put_ldmia_reg_mask (GumThumbWriter * self,
@@ -88273,6 +88369,11 @@ GUM_API void gum_thumb_writer_put_mov_reg_cpsr (GumThumbWriter * self,
     arm_reg reg);
 GUM_API void gum_thumb_writer_put_mov_cpsr_reg (GumThumbWriter * self,
     arm_reg reg);
+GUM_API gboolean gum_thumb_writer_put_mrc (GumThumbWriter * self,
+    guint8 coproc, guint8 opc1, arm_reg dst_reg, guint8 crn, guint8 crm,
+    guint8 opc2);
+GUM_API void gum_thumb_writer_put_rev_reg_reg (GumThumbWriter * self,
+    arm_reg dst_reg, arm_reg src_reg);
 GUM_API gboolean gum_thumb_writer_put_add_reg_imm (GumThumbWriter * self,
     arm_reg dst_reg, gssize imm_value);
 GUM_API void gum_thumb_writer_put_add_reg_reg (GumThumbWriter * self,
@@ -88281,6 +88382,9 @@ GUM_API void gum_thumb_writer_put_add_reg_reg_reg (GumThumbWriter * self,
     arm_reg dst_reg, arm_reg left_reg, arm_reg right_reg);
 GUM_API gboolean gum_thumb_writer_put_add_reg_reg_imm (GumThumbWriter * self,
     arm_reg dst_reg, arm_reg left_reg, gssize right_value);
+GUM_API gboolean gum_thumb_writer_put_addw_reg_reg_imm (
+    GumThumbWriter * self, arm_reg dst_reg, arm_reg left_reg,
+    guint16 right_value);
 GUM_API gboolean gum_thumb_writer_put_sub_reg_imm (GumThumbWriter * self,
     arm_reg dst_reg, gssize imm_value);
 GUM_API void gum_thumb_writer_put_sub_reg_reg (GumThumbWriter * self,
@@ -88289,6 +88393,9 @@ GUM_API void gum_thumb_writer_put_sub_reg_reg_reg (GumThumbWriter * self,
     arm_reg dst_reg, arm_reg left_reg, arm_reg right_reg);
 GUM_API gboolean gum_thumb_writer_put_sub_reg_reg_imm (GumThumbWriter * self,
     arm_reg dst_reg, arm_reg left_reg, gssize right_value);
+GUM_API gboolean gum_thumb_writer_put_subw_reg_reg_imm (
+    GumThumbWriter * self, arm_reg dst_reg, arm_reg left_reg,
+    guint16 right_value);
 GUM_API gboolean gum_thumb_writer_put_and_reg_reg_imm (GumThumbWriter * self,
     arm_reg dst_reg, arm_reg left_reg, gssize right_value);
 GUM_API gboolean gum_thumb_writer_put_or_reg_reg_imm (GumThumbWriter * self,
@@ -88312,6 +88419,9 @@ GUM_API void gum_thumb_writer_put_instruction (GumThumbWriter * self,
     guint16 insn);
 GUM_API void gum_thumb_writer_put_instruction_wide (GumThumbWriter * self,
     guint16 upper, guint16 lower);
+GUM_API void gum_thumb_writer_put_arm_veneer_entry (GumThumbWriter * self);
+GUM_API void gum_thumb_writer_put_arm_instruction (GumThumbWriter * self,
+    guint32 insn);
 GUM_API gboolean gum_thumb_writer_put_bytes (GumThumbWriter * self,
     const guint8 * data, guint n);
 
@@ -88349,7 +88459,10 @@ G_END_DECLS
 G_BEGIN_DECLS
 
 typedef struct _GumArm64Writer GumArm64Writer;
+typedef guint GumArm64Addressing;
 typedef guint GumArm64IndexMode;
+typedef struct _GumArm64Reference GumArm64Reference;
+typedef guint GumArm64ReferenceKind;
 
 /*
  * Valid values:
@@ -88383,6 +88496,17 @@ struct _GumArm64Writer
   GumMetalArray label_refs;
   GumMetalArray literal_refs;
   const guint32 * earliest_literal_insn;
+
+  GumMetalArray * reference_log;
+  GumArm64Addressing call_addressing;
+  gpointer literal_pool;
+  GumAddress literal_pool_pc;
+};
+
+enum _GumArm64Addressing
+{
+  GUM_ARM64_ADDRESSING_RELATIVE,
+  GUM_ARM64_ADDRESSING_ABSOLUTE,
 };
 
 enum _GumArm64IndexMode
@@ -88390,6 +88514,20 @@ enum _GumArm64IndexMode
   GUM_INDEX_POST_ADJUST   = 1,
   GUM_INDEX_SIGNED_OFFSET = 2,
   GUM_INDEX_PRE_ADJUST    = 3,
+};
+
+struct _GumArm64Reference
+{
+  GumArm64ReferenceKind kind;
+  GumAddress pc;
+  GumAddress target;
+};
+
+enum _GumArm64ReferenceKind
+{
+  GUM_ARM64_REFERENCE_ADDRESS_LITERAL,
+  GUM_ARM64_REFERENCE_INTEGER_LITERAL,
+  GUM_ARM64_REFERENCE_PC_RELATIVE,
 };
 
 GUM_API GumArm64Writer * gum_arm64_writer_new (gpointer code_address);
@@ -88500,6 +88638,9 @@ GUM_API gboolean gum_arm64_writer_put_ldr_reg_reg_offset (GumArm64Writer * self,
 GUM_API gboolean gum_arm64_writer_put_ldr_reg_reg_offset_mode (
     GumArm64Writer * self, arm64_reg dst_reg, arm64_reg src_reg,
     gssize src_offset, GumArm64IndexMode mode);
+GUM_API gboolean gum_arm64_writer_put_ldur_reg_reg_offset (
+    GumArm64Writer * self, arm64_reg dst_reg, arm64_reg src_reg,
+    gssize src_offset);
 GUM_API gboolean gum_arm64_writer_put_ldrsw_reg_reg_offset (
     GumArm64Writer * self, arm64_reg dst_reg, arm64_reg src_reg,
     gsize src_offset);
@@ -88540,6 +88681,8 @@ GUM_API gboolean gum_arm64_writer_put_and_reg_reg_imm (GumArm64Writer * self,
     arm64_reg dst_reg, arm64_reg left_reg, guint64 right_value);
 GUM_API gboolean gum_arm64_writer_put_eor_reg_reg_reg (GumArm64Writer * self,
     arm64_reg dst_reg, arm64_reg left_reg, arm64_reg right_reg);
+GUM_API gboolean gum_arm64_writer_put_eor_reg_reg_imm (GumArm64Writer * self,
+    arm64_reg dst_reg, arm64_reg left_reg, guint64 right_value);
 GUM_API gboolean gum_arm64_writer_put_ubfm (GumArm64Writer * self,
     arm64_reg dst_reg, arm64_reg src_reg, guint8 imms, guint8 immr);
 GUM_API gboolean gum_arm64_writer_put_lsl_reg_imm (GumArm64Writer * self,
@@ -88746,6 +88889,14 @@ typedef void (* GumStalkerTransformerCallback) (GumStalkerIterator * iterator,
     GumStalkerOutput * output, gpointer user_data);
 typedef void (* GumStalkerCallout) (GumCpuContext * cpu_context,
     gpointer user_data);
+typedef struct _GumStalkerCacheRegion GumStalkerCacheRegion;
+typedef struct _GumStalkerCachedBlock GumStalkerCachedBlock;
+typedef guint GumStalkerUserDataUse;
+typedef guint GumStalkerRestoreResult;
+typedef void (* GumStalkerRestoreBlocksFunc) (
+    const GumStalkerCachedBlock * available_blocks, guint n_blocks,
+    const GumStalkerCachedBlock * requested_block,
+    GumStalkerRestoreResult * results, gpointer user_data);
 
 typedef guint GumProbeId;
 typedef struct _GumCallDetails GumCallDetails;
@@ -88765,6 +88916,15 @@ struct _GumStalkerTransformerInterface
       GumThreadId thread_id);
   const GumMemoryRange * (* get_exclusions) (GumStalkerTransformer * self,
       GumThreadId thread_id, guint * n_exclusions);
+
+  const gchar * (* get_cache_key) (GumStalkerTransformer * self);
+  const GumStalkerCacheRegion * (* get_cache_regions) (
+      GumStalkerTransformer * self, guint * n_regions);
+  GumStalkerUserDataUse (* get_user_data_use) (GumStalkerTransformer * self);
+  void (* restore_blocks) (GumStalkerTransformer * self,
+      const GumStalkerCachedBlock * available_blocks, guint n_blocks,
+      const GumStalkerCachedBlock * requested_block,
+      GumStalkerRestoreResult * results);
 };
 
 struct _GumStalkerObserverInterface
@@ -88838,6 +88998,35 @@ struct _GumStalkerOutput
   GumInstructionEncoding encoding;
 };
 
+struct _GumStalkerCacheRegion
+{
+  const gchar * name;
+  GumMemoryRange range;
+};
+
+struct _GumStalkerCachedBlock
+{
+  gconstpointer real_start;
+  gsize real_size;
+  gpointer code_start;
+  gsize code_size;
+  gconstpointer cache_data;
+  gsize cache_data_size;
+};
+
+enum _GumStalkerUserDataUse
+{
+  GUM_STALKER_USER_DATA_EMBEDDED,
+  GUM_STALKER_USER_DATA_INDIRECT,
+};
+
+enum _GumStalkerRestoreResult
+{
+  GUM_STALKER_RESTORE_ACCEPTED,
+  GUM_STALKER_RESTORE_REJECTED,
+  GUM_STALKER_RESTORE_DEFERRED,
+};
+
 struct _GumCallDetails
 {
   gpointer target_address;
@@ -88856,6 +89045,12 @@ GUM_API void gum_stalker_exclude (GumStalker * self,
 GUM_API gint gum_stalker_get_trust_threshold (GumStalker * self);
 GUM_API void gum_stalker_set_trust_threshold (GumStalker * self,
     gint trust_threshold);
+
+GUM_API const gchar * gum_stalker_get_cache_dir (GumStalker * self);
+GUM_API gboolean gum_stalker_set_cache_dir (GumStalker * self,
+    const gchar * path, GError ** error);
+GUM_API gboolean gum_stalker_check_cache_support (GumStalker * self,
+    GError ** error);
 
 GUM_API void gum_stalker_flush (GumStalker * self);
 GUM_API void gum_stalker_stop (GumStalker * self);
@@ -88910,10 +89105,17 @@ GUM_API GumStalkerTransformer * gum_stalker_transformer_make_from_callback (
 GUM_API GumStalkerTransformer * gum_stalker_transformer_make_excluding (
     GumStalkerTransformer * transformer, const GumMemoryRange * ranges,
     guint n_ranges);
+GUM_API GumStalkerTransformer * gum_stalker_transformer_make_cacheable (
+    GumStalkerTransformer * transformer, const gchar * cache_key,
+    const GumStalkerCacheRegion * regions, guint n_regions,
+    GumStalkerUserDataUse user_data_use, GumStalkerRestoreBlocksFunc restore,
+    gpointer data, GDestroyNotify data_destroy);
 
 GUM_API void gum_stalker_transformer_transform_block (
     GumStalkerTransformer * self, GumStalkerIterator * iterator,
     GumStalkerOutput * output);
+GUM_API const gchar * gum_stalker_transformer_get_cache_key (
+    GumStalkerTransformer * self);
 
 GUM_API gboolean gum_stalker_iterator_next (GumStalkerIterator * self,
     const cs_insn ** insn);
@@ -88931,6 +89133,9 @@ GUM_API GumCpuReg gum_stalker_iterator_get_user_data_reg (
     GumStalkerIterator * self);
 GUM_API void gum_stalker_iterator_release_user_data_reg (
     GumStalkerIterator * self);
+GUM_API void gum_stalker_iterator_set_cache_data (GumStalkerIterator * self,
+    gconstpointer data, gsize size);
+GUM_API void gum_stalker_iterator_mark_uncacheable (GumStalkerIterator * self);
 
 #define GUM_DECLARE_OBSERVER_INCREMENT(name) \
     GUM_API void gum_stalker_observer_increment_##name ( \
