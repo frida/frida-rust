@@ -9,7 +9,9 @@
 #![allow(non_snake_case)]
 #![allow(improper_ctypes)]
 
-#[allow(clippy::all)]
+// clippy::all leaves out restriction lints such as indexing_slicing, which bindgen's
+// bitfield helpers trip.
+#[allow(clippy::all, clippy::indexing_slicing)]
 mod bindings {
     include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 }
@@ -64,8 +66,14 @@ impl Insn {
     }
 
     /// Byte-level representation of the instruction
+    ///
+    /// `size` comes from capstone; should it ever exceed the fixed `bytes` array, this
+    /// returns the whole array rather than panicking.
     #[inline]
     pub fn bytes(&self) -> &[u8] {
-        &self.insn.bytes[..self.len()]
+        self.insn
+            .bytes
+            .get(..self.len())
+            .unwrap_or(self.insn.bytes.as_slice())
     }
 }

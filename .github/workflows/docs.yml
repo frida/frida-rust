@@ -1,0 +1,60 @@
+# Builds the API documentation of frida and frida-sys, and publishes it to GitHub Pages
+# from kkuehl/gir-bindings. Pull requests build it, so a broken intra-doc link or any
+# other rustdoc warning fails them, but do not publish it.
+#
+# Pages has to be set to deploy from GitHub Actions (Settings > Pages > Source).
+
+name: Docs
+
+on:
+  push:
+    branches: [kkuehl/gir-bindings]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust nightly
+        # Nightly for `--cfg docsrs`, which marks the items only some platforms have.
+        run: rustup toolchain install nightly --profile minimal
+      - name: Build the docs
+        env:
+          # As docs.rs builds it: frida-sys reads its vendored frida-core.h, and nothing is
+          # downloaded or linked.
+          DOCS_RS: "1"
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+        run: cargo +nightly doc -p frida -p frida-sys --no-deps
+      - name: Add the root page
+        run: cp .github/pages/index.html target/doc/index.html
+      - name: Upload
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: target/doc
+
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/kkuehl/gir-bindings'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}frida/
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

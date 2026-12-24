@@ -1,21 +1,30 @@
-use frida::DeviceType;
+use frida::{DeviceManager, DeviceType, ErrorKind};
+use std::time::Duration;
 
-fn main() {
-    let frida = unsafe { frida::Frida::obtain() };
-    let device_manager = frida::DeviceManager::obtain(&frida);
+fn main() -> Result<(), frida::Error> {
+    let manager = DeviceManager::new()?;
 
-    // get the first usb device (assuming there is one attached)
-    let device = device_manager.get_device_by_type(DeviceType::USB).unwrap();
-    assert_eq!(device.get_type(), DeviceType::USB);
+    // Get the first USB device. Without a timeout this waits for one to be attached,
+    // for ever if none is.
+    let timeout = Duration::from_secs(5);
+    let device = match manager.get_device_by_type(DeviceType::Usb, Some(timeout), None) {
+        Ok(device) => device,
+        // What frida-core reports when the time is up: "Device not found".
+        Err(error) if error.kind() == ErrorKind::InvalidArgument => {
+            println!("no USB device appeared within {timeout:?}");
+            return Ok(());
+        }
+        Err(error) => return Err(error),
+    };
     println!(
         "found {} with type: {}",
-        device.get_name(),
-        device.get_type()
+        device.name(),
+        device.device_type()
     );
 
-    // get the device id and use it to obtain a the device by the id
-    let device_id = device.get_id();
-    let device = device_manager.get_device_by_id(device_id).unwrap();
-    assert_eq!(device.get_id(), device_id);
-    println!("found {} with id: {}", device.get_name(), device.get_id());
+    // Get the device's id, and use it to obtain the device by its id.
+    let device_id = device.id();
+    let device = manager.get_device_by_id(&device_id, Some(timeout), None)?;
+    println!("found {} with id: {}", device.name(), device.id());
+    Ok(())
 }

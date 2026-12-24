@@ -95,6 +95,14 @@ jobs:
           - os: macOS-latest
             arch: x86
     runs-on: ${{ matrix.os }}
+    env:
+      # rustdoc links a cross-compiled doctest with the host's linker setup: on the
+      # x86_64 Linux runner that is rust-lld (`-fuse-ld=lld`), which links the i686
+      # objects as elf64-x86-64 and fails. The test binaries are linked by rustc
+      # with the i686 target's own setup and are fine. gcc takes the last
+      # `-fuse-ld`, and `-C link-arg` comes after rustc's, so the doctests go back
+      # to the system linker. (`-C linker-features=-lld` is unstable for i686.)
+      RUSTDOCFLAGS: ${{ matrix.target == 'i686-unknown-linux-gnu' && '-C link-arg=-fuse-ld=bfd' || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -113,6 +121,11 @@ jobs:
         run: cd frida-gum && cargo test --target ${{ matrix.target }} --all-features
   test-frida:
     name: Test Frida
+    # A frida-core exit hang is intermittent on the Windows runner (the whole
+    # cargo-test step stalled once for the six-hour job lifetime after the gir
+    # tests passed). Bound it so a recurrence fails fast instead of stalling
+    # the workflow until GitHub cancels it.
+    timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest, macOS-latest, windows-latest]
@@ -153,6 +166,73 @@ jobs:
         run: cd frida && cargo test --target ${{ matrix.target }} --features=auto-download
       - name: Test Frida with all features
         run: cd frida && cargo test --target ${{ matrix.target }} --all-features
+  examples:
+    name: Build and run examples
+    # The examples are not in the workspace's default members, so the check job does
+    # not touch them. Build them here so they cannot drift from the generated
+    # bindings, and run the one-liners that only need the local device to prove they
+    # still work end to end.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          profile: minimal
+          toolchain: stable
+          override: true
+      - name: Build every example
+        # linux-no-std is a nightly-only example and is built by the check job's
+        # no_std leg instead. inject_lib_blob and inject_lib_file embed their own
+        # cdylib from target/release, so they need a release build of their --lib
+        # first and are built in the next step.
+        run: >-
+          cargo build --workspace
+          --exclude linux-no-std
+          --exclude inject_lib_blob
+          --exclude inject_lib_file
+      - name: Build the injector examples
+        run: |
+          cargo build --release -p inject_lib_blob --lib
+          cargo build --release -p inject_lib_blob
+          cargo build --release -p inject_lib_file --lib
+          cargo build --release -p inject_lib_file
+      - name: Run the local-device examples
+        run: cargo run -p hello && cargo run -p get_processes
+  bindings:
+    name: Generated bindings match the generator
+    # frida/src/gir/generated/ is committed, so that building the crates needs neither
+    # Python nor the submodule. This is what shows that it is the generator's output for
+    # the GIRs of FRIDA_VERSION, and so that reviewing the generator reviews the bindings.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install Rust
+        # The generator formats what it writes with rustfmt.
+        uses: actions-rs/toolchain@v1
+        with:
+          profile: minimal
+          toolchain: stable
+          override: true
+          components: rustfmt
+      - name: Fetch the GIRs
+        run: scripts/update-bindings.sh --fetch-only
+      - name: Test the generator
+        run: |
+          set -o pipefail
+          PYTHONPATH=frida-bindgen python3 -m unittest discover -s frida_rust/tests -t . 2>&1 \
+            | tee "$RUNNER_TEMP/generator-tests.log"
+          # The GIRs, bash and tar are all here, so a skipped test is one that did not run.
+          if grep -q skipped "$RUNNER_TEMP/generator-tests.log"; then
+            echo "::error::A test of the generator was skipped."
+            exit 1
+          fi
+      - name: Regenerate the bindings and compare
+        run: scripts/update-bindings.sh --check
   docs:
     name: Build Documentation
     runs-on: ubuntu-latest
@@ -165,10 +245,51 @@ jobs:
           profile: minimal
           toolchain: nightly
           override: true
+      - name: Download FRIDA
+        run: |
+          export FRIDA_VERSION=$(cat FRIDA_VERSION)
+          cd frida-gum-sys && mkdir -p include && wget https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-gum-devkit-$FRIDA_VERSION-linux-x86_64.tar.xz -O frida-gum.tar.xz && tar xJvf frida-gum.tar.xz -C include
+          cd ..
+          cd frida-sys && mkdir -p include && wget https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-core-devkit-$FRIDA_VERSION-linux-x86_64.tar.xz -O frida-core.tar.xz && tar xJvf frida-core.tar.xz -C include
       - name: Build Gum documentation
         run: |
           cd frida-gum
           cargo rustdoc --features "event-sink invocation-listener"
+      - name: Build Frida documentation
+        run: |
+          cd frida
+          cargo rustdoc
+  headers:
+    name: Committed headers match FRIDA_VERSION
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the FRIDA_VERSION files agree
+        run: |
+          version=$(cat FRIDA_VERSION)
+          for file in FRIDA_VERSION frida-gum-sys/FRIDA_VERSION frida-sys/FRIDA_VERSION; do
+            if [ "$(cat "$file")" != "$version" ]; then
+              echo "::error file=$file::$file is $(cat "$file"), but FRIDA_VERSION is $version"
+              exit 1
+            fi
+          done
+      - name: Compare the committed headers with the pinned devkits
+        run: |
+          set -euo pipefail
+          version=$(cat FRIDA_VERSION)
+          base="https://github.com/frida/frida/releases/download/$version"
+          work=$(mktemp -d)
+          curl -fsSL -o "$work/frida-gumjs.tar.xz" "$base/frida-gumjs-devkit-$version-linux-x86_64.tar.xz"
+          curl -fsSL -o "$work/frida-core.tar.xz" "$base/frida-core-devkit-$version-linux-x86_64.tar.xz"
+          tar xJf "$work/frida-gumjs.tar.xz" -C "$work"
+          tar xJf "$work/frida-core.tar.xz" -C "$work"
+          status=0
+          diff -u frida-gum-sys/include/frida-gumjs.h "$work/frida-gumjs.h" || status=1
+          diff -u frida-sys/include/frida-core.h "$work/frida-core.h" || status=1
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The committed headers differ from the Frida $version devkits; run scripts/update-headers.sh and commit the result."
+            exit 1
+          fi
   check-nostd:
     name: Check no_std
     runs-on: ubuntu-latest

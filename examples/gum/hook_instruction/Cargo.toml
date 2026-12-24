@@ -10,5 +10,11 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-frida-gum = { path = "../../../frida-gum", features = ["invocation-listener"] }
+frida-gum = { path = "../../../frida-gum", features = [
+    "auto-download",
+    "invocation-listener",
+] }
 ctor = "0.2"
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]

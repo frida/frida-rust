@@ -1,23 +1,19 @@
-use frida::{Frida, Inject};
-use std::sync::LazyLock;
+use frida::DeviceManager;
 
-static FRIDA: LazyLock<Frida> = LazyLock::new(|| unsafe { Frida::obtain() });
-
-fn main() {
-    let device_manager = frida::DeviceManager::obtain(&FRIDA);
-    let local_device = device_manager.get_local_device();
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let manager = DeviceManager::new()?;
+    let device = manager.get_local_device()?;
     let args: Vec<String> = std::env::args().collect();
-    let pid = args[1].parse::<u32>().unwrap();
-    let path = args[2].parse::<String>().unwrap();
+    let [_, pid, path] = args.as_slice() else {
+        eprintln!("Usage: {} <PID> <LIB_FILE_PATH>", args[0]);
+        std::process::exit(1);
+    };
+    let pid = pid.parse::<u32>()?;
 
-    if let Ok(mut device) = local_device {
-        println!("[*] Frida version: {}", frida::Frida::version());
-        println!("[*] Device name: {}", device.get_name());
+    println!("[*] Frida version: {}", frida::version());
+    println!("[*] Device name: {}", device.name());
 
-        let id = device
-            .inject_library_file_sync(pid, path, "injected_function", "w00t")
-            .unwrap();
-
-        println!("*** Injected, id={}", id);
-    }
+    let id = device.inject_library_file(pid, path, "injected_function", "w00t", None)?;
+    println!("*** Injected, id={id}");
+    Ok(())
 }

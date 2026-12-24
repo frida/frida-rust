@@ -1,8 +1,11 @@
 [package]
 name = "get_process_parameters"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [dependencies]
-frida = { path = "../../../frida" }
+frida = { path = "../../../frida", features = ["auto-download"] }
+
+# An example: it unwraps to stay short, so it does not take the workspace's library lints.
+[lints]
