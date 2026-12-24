@@ -20,6 +20,45 @@ mod invocation_listener;
 #[cfg_attr(docsrs, doc(cfg(feature = "invocation-listener")))]
 pub use invocation_listener::*;
 
+/// What Frida may assume about a target function while instrumenting it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InterceptorScenario {
+    /// Use the interceptor's default, which is [`InterceptorScenario::Online`] unless changed.
+    #[default]
+    Default,
+    /// Threads may be executing the target, so Frida refuses to overwrite code past instructions
+    /// that a thread could return to, such as a call or a syscall.
+    Online,
+    /// No thread is executing the target, so Frida may rewrite it more freely.
+    Offline,
+}
+
+impl InterceptorScenario {
+    fn as_raw(self) -> gum_sys::GumInterceptorScenario {
+        match self {
+            Self::Default => gum_sys::GumInterceptorScenario_GUM_INTERCEPTOR_SCENARIO_DEFAULT,
+            Self::Online => gum_sys::GumInterceptorScenario_GUM_INTERCEPTOR_SCENARIO_ONLINE,
+            Self::Offline => gum_sys::GumInterceptorScenario_GUM_INTERCEPTOR_SCENARIO_OFFLINE,
+        }
+    }
+}
+
+/// Options for instrumenting a function.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct InterceptorOptions {
+    /// What Frida may assume about the target function.
+    pub scenario: InterceptorScenario,
+}
+
+impl InterceptorOptions {
+    /// Set what Frida may assume about the target function.
+    pub fn with_scenario(mut self, scenario: InterceptorScenario) -> Self {
+        self.scenario = scenario;
+        self
+    }
+}
+
 /// Function hooking engine interface.
 pub struct Interceptor {
     interceptor: *mut gum_sys::GumInterceptor,
@@ -188,14 +227,33 @@ impl Interceptor {
         function: NativePointer,
         replacement: NativePointer,
     ) -> Result<NativePointer> {
+        self.replace_fast_with_options(function, replacement, InterceptorOptions::default())
+    }
+
+    /// Same as [`Interceptor::replace_fast`], with control over how the function is instrumented.
+    ///
+    /// # Safety
+    ///
+    /// Assumes that the provided function and replacement addresses are valid and point to the
+    /// start of valid functions. With [`InterceptorScenario::Offline`], also assumes that no
+    /// thread is executing the start of the function.
+    pub fn replace_fast_with_options(
+        &mut self,
+        function: NativePointer,
+        replacement: NativePointer,
+        options: InterceptorOptions,
+    ) -> Result<NativePointer> {
         let mut original_function = NativePointer(ptr::null_mut());
         unsafe {
+            let mut raw_options: gum_sys::GumInterceptorOptions = core::mem::zeroed();
+            raw_options.scenario = options.scenario.as_raw();
+
             match gum_sys::gum_interceptor_replace_fast(
                 self.interceptor,
                 function.0,
                 replacement.0,
                 ptr::addr_of_mut!(original_function.0),
-                ptr::null(),
+                &raw_options,
             ) {
                 gum_sys::GumReplaceReturn_GUM_REPLACE_OK => Ok(original_function),
                 gum_sys::GumReplaceReturn_GUM_REPLACE_WRONG_SIGNATURE => {
